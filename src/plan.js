@@ -5,7 +5,7 @@ const arc = (cx, cy, r, a0, a1, n = 48) => Array.from({ length: n + 1 }, (_, i) 
   return [cx + r * Math.sin(a), cy + r * Math.cos(a)]
 })
 export const ROOMS = {
-  bridge: { title: 'Brücke', en: 'Bridge', spawn: [0, -5.6, 0], poly: [...arc(0, 0, 5.4, -74, 74), [5.8, -1.6], [5.85, -6.4], [5.1, -7.15], [-5.1, -7.15], [-5.85, -6.4], [-5.8, -1.6]] },
+  bridge: { title: 'Brücke', en: 'Bridge', spawn: [0, -6.15, 0], poly: [...arc(0, 0, 5.4, -74, 74), [5.8, -1.6], [5.85, -6.4], [5.1, -7.15], [-5.1, -7.15], [-5.85, -6.4], [-5.8, -1.6]] },
   corridor: { title: 'Hauptgang', en: 'Main corridor', spawn: [CX, -8.8, 180], poly: [[2.8, -7.4], [5.5, -7.4], [5.5, -48], [2.8, -48]] },
   ready: { title: 'Bereitschaftsraum', split: ['Bereitschafts-', 'raum'], en: 'Ready room', spawn: [-2.6, -8.7, 200], poly: [[-7.7, -7.75], [0.3, -7.75], [0.4, -13.9], [-7.6, -14], [-8.6, -13], [-8.6, -8.7]] },
   mess: { title: 'Messe', en: 'Mess', spawn: [1.5, -19.2, 265], poly: [[-7.8, -15.6], [2.35, -15.6], [2.35, -23.6], [-7.8, -23.6], [-9.2, -22.2], [-9.2, -17]] },

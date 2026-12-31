@@ -303,6 +303,15 @@ def bush(room, x, y, z, rnd, n=90, h=.38, r=.3, size=.06):
     room.add(st, 'leaf', lm=.3)
 
 
+def planter(room, x, y, z, rnd, r=.19, h=.46, crown=.95, spread=.52, n=190, mat='champagne'):
+    """Floor pot with a full plant."""
+    pr = [(0, 0), (r * .72, 0), (r * .78, .015), (r, h - .03), (r, h), (r * .9, h), (r * .88, h - .05), (0, h - .05)]
+    room.add(lathe(A(pr), (x, y), step=.03).move(z=z).orient_out(), mat, lm=1.4)
+    bush(room, x, y, z + h - .06, rnd, n, crown, spread, .085)
+    bush(room, x, y, z + h - .06, rnd, n // 2, crown * .5, spread * .8, .075)
+    room.disc(x, y, r + .02)
+
+
 def vase(room, x, y, z, r=.15, mat='steel'):
     pr = [(0, 0), (.45, 0), (.62, .06), (.95, .42), (1, .72), (.86, 1.05), (.55, 1.3), (.5, 1.42), (.58, 1.5),
           (.52, 1.5), (.44, 1.38), (0, 1.3)]

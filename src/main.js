@@ -152,14 +152,14 @@ function capture(room, passes = 2) {
 // ----------------------------------------------------------------- image
 const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: touch ? 2 : 4 })
 composer.addPass(new RenderPass(scene, camera))
-const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.34, luminanceThreshold: 1.4, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
-const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
-const grade = new HueSaturationEffect({ saturation: 0.17 })
-const bc = new BrightnessContrastEffect({ brightness: 0.012, contrast: 0.25 })
+const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.65, luminanceThreshold: 1.2, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
+const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })
+const grade = new HueSaturationEffect({ saturation: 0.02 })
+const bc = new BrightnessContrastEffect({ brightness: 0.012, contrast: 0.18 })
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
 const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false }); grain.blendMode.opacity.value = 0.055
 composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig, grain))
-renderer.toneMappingExposure = 0.82
+renderer.toneMappingExposure = 1.2
 
 let dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.6), W = 0, H = 0
 if (Q.has('dpr')) dpr = +Q.get('dpr')
@@ -167,7 +167,7 @@ function resize() {
   W = innerWidth; H = innerHeight
   renderer.setPixelRatio(dpr); composer.setSize(W, H)
   camera.aspect = W / H
-  camera.fov = W > H ? 62 : 78
+  camera.fov = W > H ? 65 : 78
   if (Q.has('fov')) camera.fov = +Q.get('fov')
   camera.updateProjectionMatrix()
   mirror.setSize(W * dpr, H * dpr)

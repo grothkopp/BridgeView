@@ -42,7 +42,7 @@ def chair(room, x, y, z, yaw=0):
                        np.column_stack([rs, np.full(len(rs), -.03)]),
                        np.column_stack([inn, np.full(len(inn), -.085)])], 1), closed_u=True, maxlen=9)
     cap = fan(np.column_stack([inn, np.full(len(inn), -.085)]))
-    back.append((up(join([m.orient_to((0, .5, -9)), cap.orient_to((0, .5, -9))])), 'steel'))
+    back.append((up(join([m.orient_to((0, .5, -9)), cap.orient_to((0, .5, -9))])), 'darkmetal'))
     # centre panel, bolsters, headrest
     ctr = rounded([(-.165, .03), (.165, .03), (.205, .36), (.165, .66), (-.165, .66), (-.205, .36)],
                   [.03, .03, .06, .07, .07, .06], 5)
@@ -395,6 +395,33 @@ def build():
     bush(R, 5.42, yA - .5, t - .05, rnd, 130, .42, .34, .06)
     vase(R, 6.0, yA + .4, 2.86, .1, 'gold')
     book_row(R, 5.99, yA - .75, 2.86, .5, rnd, axis=1)
+
+    # starboard counter gets its own reading corner
+    lamp(R, 5.12, yA - 1.30, z + 1.17, 1.05)
+    book_row(R, 5.70, yA - 1.62, z + 1.20, .62, rnd, axis=1)
+    book_stack(R, 5.30, yA + .98, z + 1.17, rnd, 4)
+    pothos(R, 5.98, yA + .25, 2.90, rnd, 22, 1.05, .5, .085, (-.36, .0), 54)
+    # port counter: second plant and more books
+    bush(R, -5.36, yA - 1.45, z + 1.17, rnd, 110, .40, .32, .06)
+    book_stack(R, -5.02, yA - .62, z + 1.17, rnd, 4)
+    # on the console end blocks, next to the steps
+    zt = z + 1.262
+    t = vase(R, -3.72, -2.66, zt, .13)
+    bush(R, -3.72, -2.66, t - .05, rnd, 150, .46, .38, .066)
+    pothos(R, -4.45, -2.86, zt + .02, rnd, 16, .85, .36, .075, (0, -.26), 40)
+    lamp(R, 3.62, -2.58, zt, 1.0)
+    book_stack(R, 3.98, -2.80, zt, rnd, 4)
+    pothos(R, 4.60, -2.88, zt + .02, rnd, 14, .8, .34, .075, (0, -.26), 36)
+    # low cabinet below the mission screen
+    book_stack(R, -1.55, -6.86, .745, rnd, 4)
+    book_row(R, -2.35, -6.90, .745, .52, rnd)
+    lamp(R, -2.47, -6.80, .745, .62, True)
+    book_row(R, 1.62, -6.90, .745, .42, rnd)
+    pothos(R, 2.36, -6.86, .78, rnd, 9, .42, .22, .055, (.04, .16), 30)
+    # floor plants in the aft corners
+    for sg in (1, -1):
+        planter(R, sg * 5.28, -6.28, 0, rnd)
+        planter(R, sg * 5.42, -3.42, 0, rnd, .16, .38, .72, .36, 130)
 
     # ------------------------------------------------- consoles and seating
     console(R, -64, 64)

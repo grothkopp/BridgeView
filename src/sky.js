@@ -127,8 +127,8 @@ export function makeSky() {
           land = land * vec3( .85, 1.15, .80 ) * ( .65 + .7 * dn );
           vec3 s = mix( land, sea + land * .35, smoothstep( .3, .7, water ) );
           vec3 hv = normalize( uSun - d );
-          float gl = pow( max( dot( n, hv ), 0. ), 900. ) * 3.2 + pow( max( dot( n, hv ), 0. ), 150. ) * .85;
-          gl *= water * ( .45 + 1.1 * dn2 );
+          float gl = pow( max( dot( n, hv ), 0. ), 420. ) * 1.5 + pow( max( dot( n, hv ), 0. ), 45. ) * .5;
+          gl *= water * smoothstep( .25, .75, dn2 * .7 + dn * .5 ) * 1.4;
           s = s * day * ( 1. - .55 * sh ) * 1.5 + vec3( 1., .62, .28 ) * gl * day * ( 1. - cl );
           vec3 cc = mix( vec3( .55, .68, .95 ), vec3( 1., .97, .92 ), smoothstep( .1, .7, nl ) ) * ( .55 + .65 * dn2 ) * ( 1. - .35 * sh );
           cc += vec3( 1., .62, .30 ) * pow( max( dot( n, hv ), 0. ), 60. ) * .9;

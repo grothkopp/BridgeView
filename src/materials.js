@@ -28,14 +28,14 @@ export function loadTextures() {
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const WARM = [1.0, 0.66, 0.35]
 const table = () => ({
-  ivory: { c: [0.60, 0.545, 0.485], m: 0.55, r: 0.33, rm: T.peR },
+  ivory: { c: [0.60, 0.54, 0.475], m: 0.68, r: 0.30, rm: T.peR },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
-  champagne: { c: [0.74, 0.655, 0.555], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.35 },
+  champagne: { c: [0.73, 0.635, 0.52], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.35 },
   steel: { c: [0.55, 0.52, 0.49], m: 1, r: 0.33, rm: T.brR, nm: T.brN, ns: 0.4 },
-  darkmetal: { c: [0.17, 0.15, 0.135], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.4 },
+  darkmetal: { c: [0.25, 0.225, 0.205], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.4 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
-  stone: { c: [0.27, 0.253, 0.242], m: 0, r: 0.20, map: T.stone, rm: T.stoneR, planar: 1 },
-  deck: { c: [0.30, 0.28, 0.26], m: 0, r: 0.22, map: T.deck, rm: T.deckR, planar: 1 },
+  stone: { c: [0.235, 0.222, 0.215], m: 0, r: 0.15, map: T.stone, rm: T.stoneR, planar: 1 },
+  deck: { c: [0.22, 0.205, 0.19], m: 0, r: 0.17, map: T.deck, rm: T.deckR, planar: 1 },
   marble: { c: [0.88, 0.77, 0.65], m: 0, r: 0.22, map: T.marble, rm: T.stoneR, planar: 1 },
   grate: { c: [0.20, 0.175, 0.15], m: 1, r: 0.46, rm: T.brR, nm: T.brN, ns: 0.6 },
   leather: { c: [0.66, 0.585, 0.47], m: 0, r: 0.40, nm: T.leN, ns: 0.10 },
@@ -51,12 +51,12 @@ const table = () => ({
   paint: { c: [0.8, 0.8, 0.8], m: 0, r: 0.55, vc: 1 },
   gloss: { c: [0.8, 0.8, 0.8], m: 0, r: 0.16, vc: 1 },
   hullgreen: { c: [0.022, 0.07, 0.045], m: 0, r: 0.18, coat: 0.6 },
-  leaf: { c: [0.085, 0.23, 0.045], m: 0, r: 0.42, ds: 1, e: [0.004, 0.012, 0.002] },
+  leaf: { c: [0.22, 0.52, 0.08], m: 0, r: 0.42, ds: 1, e: [0.012, 0.034, 0.004] },
   marking: { c: [0.62, 0.45, 0.20], m: 0, r: 0.4 },
-  glow: { e: [1, 0.52, 0.19], s: 3.3, k: 3.3 },
-  glowsoft: { e: [1, 0.56, 0.23], s: 2.4, k: 1.6 },
+  glow: { e: [1, 0.47, 0.155], s: 2.0, k: 5.7 },
+  glowsoft: { e: [1, 0.47, 0.13], s: 1.9, k: 2 },
   spot: { e: [1, 0.74, 0.45], s: 20 },
-  shade: { e: [1, 0.62, 0.28], s: 3.4 },
+  shade: { e: [1, 0.55, 0.19], s: 3.0 },
   cyan: { e: [0.10, 0.85, 0.80], s: 5 },
   red: { e: [1, 0.05, 0.03], s: 6 },
   glowamber: { e: [1, 0.42, 0.07], s: 5 },
@@ -88,10 +88,12 @@ const LIGHT = /* glsl */`
 #ifdef USE_LIGHTMAP
   vec3 lm = texture2D( lightMap, vLightMapUv ).rgb * ${LM_RANGE.toFixed(1)};
   lm = max( mix( vec3( dot( lm, vec3( .3, .5, .2 ) ) ), lm, WARMTH ), 0. );
+  // pools of light instead of an even wash
+  lm *= pow( clamp( dot( lm, vec3( .3, .5, .2 ) ) / .55, .02, 1.5 ), .38 );
   // roll off right beside the light strips, where the bake is brighter than the strip looks
   float lmL = max( max( lm.r, lm.g ), max( lm.b, .001 ) );
   lm *= min( 1., ( 1.3 + .10 * ( lmL - 1.3 ) ) / lmL );
-  irradiance += lm * PI;
+  irradiance += lm * PI * vec3( 1.05, .965, .985 );
 #endif
 #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
   vec3 envIrr = getIBLIrradiance( geometryNormal );
@@ -122,7 +124,7 @@ const LIGHT = /* glsl */`
     float on = uReflOn * ( 1. - smoothstep( .03, .07, abs( vWPos.y - uReflY ) ) );
     ibl = mix( ibl, plan, on );
   #endif
-  radiance += mix( vec3( dot( ibl, vec3( .3, .5, .2 ) ) ), ibl, WARMTH + .12 );
+  radiance += mix( vec3( dot( ibl, vec3( .3, .5, .2 ) ) ), ibl, REFL_WARMTH ) * vec3( 1.04, .97, .99 );
   #ifdef USE_CLEARCOAT
     clearcoatRadiance += getIBLRadiance( geometryViewDir, geometryClearcoatNormal, material.clearcoatRoughness ) * mix( 1., occ, .5 );
   #endif
@@ -139,7 +141,7 @@ export function patch(mat, room, { planar = false, before } = {}) {
       'reflectVec = boxProject( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ) );')
     s.fragmentShader = (planar ? '#define PLANAR\nuniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflY; uniform float uReflOn;\n' : '')
       + s.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uTime;\n#define WARMTH .55\n' + ENV_FN)
+        .replace('#include <common>', '#include <common>\nuniform float uTime;\n#ifdef PLANAR\n#define WARMTH .42\n#define REFL_WARMTH .95\n#else\n#define WARMTH .62\n#define REFL_WARMTH .76\n#endif\n' + ENV_FN)
         .replace('#include <envmap_physical_pars_fragment>', env)
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
           #ifdef USE_ROUGHNESSMAP
