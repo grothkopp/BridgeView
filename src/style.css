@@ -1,0 +1,27 @@
+:root { color-scheme: dark; --ink: #f4e8d6; --gold: #d8b98a; --cyan: #7eeee4; --glass: rgba(14, 12, 9, .72) }
+* { box-sizing: border-box; margin: 0 }
+[hidden] { display: none !important }
+html, body { height: 100%; overflow: hidden; background: #070605; color: var(--ink); font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; overscroll-behavior: none }
+canvas#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: 0 }
+button { font: inherit; font-weight: 600; color: #1c140a; background: var(--gold); border: 0; border-radius: 999px; padding: .7em 1.6em; cursor: pointer }
+button:hover { background: #ebcfa3 } button:disabled { opacity: .35; cursor: default }
+button:focus-visible { outline: 3px solid var(--cyan); outline-offset: 3px }
+#start { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; background: radial-gradient(120% 90% at 50% 110%, #2c1f10 0, #0b0906 60%); transition: opacity .9s; overflow: auto }
+#start.ready { background: radial-gradient(90% 80% at 50% 50%, rgba(8, 6, 4, .78), rgba(8, 6, 4, .35)) }
+#start.gone { opacity: 0; pointer-events: none }
+.card { text-align: center; max-width: 440px; width: 100% }
+.card h1 { font-size: clamp(1.9rem, 6vw, 2.7rem); font-weight: 600; letter-spacing: -.01em; line-height: 1.15; margin: 14px 0 6px }
+#status { color: #cbb898; min-height: 1.5em }
+#bar { height: 3px; border-radius: 3px; background: rgba(216, 185, 138, .2); margin: 18px 0 22px; overflow: hidden } #bar i { display: block; height: 100%; width: 0; background: var(--gold); transition: width .3s }
+#keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px 10px; margin-top: 30px; font-size: .86rem } #keys dt { font-weight: 600 } #keys dd { margin: 0; color: #cbb898 }
+#hud { position: fixed; inset: 0; pointer-events: none }
+#cross { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%; background: rgba(255, 244, 226, .55) }
+#place { position: absolute; left: max(26px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); opacity: 0; transition: opacity .8s; text-shadow: 0 1px 12px #000, 0 0 3px #000 } #place.on { opacity: 1 }
+#place b { display: block; font-size: 1.5rem; font-weight: 600; line-height: 1.2 } #place span { color: #e3cfad }
+#prompt { position: absolute; left: 50%; bottom: 17%; transform: translateX(-50%); background: var(--glass); padding: .5em 1.1em; border-radius: 999px; font-size: .95rem; pointer-events: auto; cursor: pointer }
+#mapbtn { position: absolute; right: max(20px, env(safe-area-inset-right)); top: max(18px, env(safe-area-inset-top)); pointer-events: auto; background: var(--glass); color: var(--ink); padding: .5em 1.2em; font-size: .9rem } #mapbtn:hover { background: rgba(60, 48, 30, .85) }
+#stick { position: absolute; width: 120px; height: 120px; margin: -60px; border-radius: 50%; border: 1.5px solid rgba(255, 240, 215, .35); background: rgba(14, 12, 9, .25) } #stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px; border-radius: 50%; background: rgba(255, 240, 215, .5) }
+#map { position: fixed; inset: 0; background: rgba(6, 10, 11, .93); display: flex; flex-direction: column; padding: max(20px, env(safe-area-inset-top)) 24px 20px }
+#map header { display: flex; align-items: baseline; gap: 6px 18px; flex-wrap: wrap } #map h2 { font-size: 1.4rem; font-weight: 600 } #map p { color: #a8cfca; flex: 1; min-width: 200px } #map button { padding: .5em 1.2em; font-size: .9rem }
+#plan { flex: 1; width: 100%; min-height: 0; cursor: pointer }
+@media (pointer: coarse) { #keys { display: none } #cross { display: none } }
