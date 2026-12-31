@@ -231,12 +231,12 @@ def corridor():
             h = np.column_stack([h[:, 0], T - h[:, 1]])[::-1]
         holes.append(h)
         rim(R, F, h, .10, .07)
-        off = resample(offset(h, .17), .07, True)
+        off = resample(offset(h, .17), .03, True)
         keep = (off[:, 1] > .03) if sd > 0 else (off[:, 1] < T - .03)
         i0 = int(np.argmax(~keep)); off, keep = np.roll(off, -i0, 0), np.roll(keep, -i0)
         off = off[keep]
         P = F(off, 0); N = (F(off, 1e-3) - P) / 1e-3
-        R.add(sweep(rounded([(-.026, -.01), (.026, -.01), (.026, .014), (-.026, .014)], [0, 0, .01, .01], 3), P, normals=N), 'glow', lm=.25)
+        R.add(sweep(rounded([(-.026, -.03), (.026, -.03), (.026, .040), (-.026, .040)], [0, 0, .01, .01], 3), P, normals=N), 'glow', lm=.25)
         reveal(R, F, h, .32)
     n = int(L / BAY)
     door_bays = [int(round((Y0 - y) / BAY - .5)) for y, _ in DOORS.values()]
@@ -477,10 +477,19 @@ def office_chair(R, x, y, z, yaw):
     ms.append((lathe([(0, 0), (.27, 0), (.27, .02), (.05, .05), (.028, .08), (.028, .42), (0, .42)], step=.03).orient_out(), 'champagne'))
     o = rounded([(-.24, -.22), (.24, -.22), (.25, .26), (-.25, .26)], .07, 5)
     ms.append((pillow(o, .09, .02, .035).move(0, 0, .42), 'leatherdark'))
-    b = rounded([(-.22, 0), (.22, 0), (.20, .72), (-.20, .72)], .08, 6)
-    m = pillow(b, .07, .02, .03)
-    n = m.copy(); n.V = np.stack([-m.V[:, 0], m.V[:, 2], m.V[:, 1]], 1)
-    ms.append((n.rot('x', 10).move(0, -.26, .48), 'leatherdark'))
+    # shell with four pads, wrap-around arms on gold posts
+    def back(q, t, puff, edge, y0, mat):
+        m = pillow(rounded(q, min(.07, edge * 1.6), 6), t, puff, edge)
+        n = m.copy(); n.V = np.stack([-m.V[:, 0], m.V[:, 2] + y0, m.V[:, 1]], 1)
+        ms.append((n.rot('x', 10).move(0, -.26, .48), mat))
+    back([(-.25, -.02), (.25, -.02), (.22, .80), (-.22, .80)], .045, .0, .02, -.015, 'bronze')
+    for z0, z1, w in ((.01, .19, .222), (.20, .38, .218), (.39, .57, .212), (.59, .78, .20)):
+        back([(-w, z0), (w, z0), (w - .004, z1), (-w + .004, z1)], .075, .022, .030, .02, 'leatherdark')
+    for sx in (-1, 1):
+        ms.append((rbox(.075, .34, .045, .020, 4, (sx * .30, .02, .665)), 'leatherdark'))
+        ms.append((rbox(.050, .30, .018, .007, 2, (sx * .30, .02, .648)), 'gold'))
+        ms.append((rbox(.022, .05, .22, .008, 2, (sx * .295, .06, .435)), 'champagne'))
+        ms.append((rbox(.12, .05, .020, .008, 2, (sx * .245, .06, .425)), 'champagne'))
     for m, mat in ms:
         R.add(m.rot('z', yaw).move(x, y, z), mat, lm=1.3)
     R.disc(x, y, .32)
@@ -1353,7 +1362,19 @@ def shuttle(R, x, y, z, yaw):
     m = plate([(dx0, .6), (dx1, .6), (dx1, yo), (dx0, yo)], cell=.4); m.V[:, 2] = .862
     put(m.orient_to((0, 0, 9)), 'stone', .8)
     put(rbox(2.4, .5, .40, .08, 4, (-.4, -.74, .86)), 'leather', 1); put(rbox(2.4, .16, .55, .07, 4, (-.4, -.98, 1.2)), 'leather', 1)
-    put(rbox(2.6, .06, .04, .01, 2, (-.4, -.60, 2.36)), 'glow', .3)
+    put(rbox(2.98, .05, .03, .008, 2, (-.4, -.60, 2.395)), 'glow', .3)
+    put(rbox(2.98, .11, .02, .006, 2, (-.4, -.60, 2.408)), 'champagne', .5)
+    for x_ in (-1.7, -.4, .9):                       # rail brackets
+        put(rbox(.03, .03, .12, .006, 1, (x_, .55, 2.30)), 'gold', .5)
+    # aft wall: framed locker doors with a light line; second bench by the door
+    for y_ in (-.62, .10):
+        put(rbox(.05, .66, 1.16, .03, 3, (-1.885, y_, 1.10)), 'steel', .9)
+        put(rbox(.03, .60, 1.10, .03, 3, (-1.868, y_, 1.13)), 'ivory', .9)
+        put(rbox(.03, .025, .18, .006, 2, (-1.845, y_ + (.20 if y_ < 0 else -.20), 1.62)), 'gold', .6)
+    put(rbox(.03, 1.70, .03, .008, 2, (-1.885, -.15, .905)), 'glow', .3)
+    put(rbox(.72, .42, .40, .07, 4, (-1.48, .52, .86)), 'leather', 1)
+    put(rbox(.72, .14, .55, .06, 4, (-1.48, .68, 1.2)), 'leather', 1)
+    put(rbox(1.0, .02, .02, .005, 1, (-.4, -1.04, 1.79)), 'champagne', .5)
     # ramp: hinged at the sill, resting on the deck
     L = 1.55
     ang = math.degrees(math.asin(.80 / L))

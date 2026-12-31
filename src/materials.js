@@ -27,19 +27,19 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.72, 0.665, 0.605], m: 0.28, r: 0.42 },
+  ivory: { c: [0.72, 0.665, 0.605], m: 0.46, r: 0.38 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
   champagne: { c: [0.55, 0.535, 0.51], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
   steel: { c: [0.42, 0.44, 0.47], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
-  bronze: { c: [0.27, 0.225, 0.185], m: 1, r: 0.30, rm: T.brR, nm: T.brN, ns: 0.14 },
+  bronze: { c: [0.36, 0.325, 0.29], m: 1, r: 0.28, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
   stone: { c: [0.33, 0.33, 0.345], m: 0, r: 0.12, map: T.stone, rm: T.stoneR, planar: 1 },
   deck: { c: [0.36, 0.36, 0.37], m: 0, r: 0.14, map: T.deck, rm: T.deckR, planar: 1 },
   marble: { c: [0.88, 0.77, 0.65], m: 0, r: 0.22, map: T.marble, rm: T.stoneR, planar: 1 },
   grate: { c: [0.17, 0.175, 0.18], m: 1, r: 0.46, rm: T.brR, nm: T.brN, ns: 0.6 },
   leather: { c: [0.66, 0.585, 0.47], m: 0, r: 0.40, nm: T.leN, ns: 0.10 },
-  leatherdark: { c: [0.035, 0.032, 0.03], m: 0, r: 0.38, nm: T.leN, ns: 0.12 },
+  leatherdark: { c: [0.080, 0.066, 0.056], m: 0, r: 0.42, nm: T.leN, ns: 0.12 },
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
@@ -81,14 +81,28 @@ vec3 boxProject( vec3 d ) {
   d += vec3( 1e-5 );
   vec3 a = ( mx - vWPos ) / d, b = ( mn - vWPos ) / d;
   vec3 f = max( a, b );
-  float t = max( min( min( f.x, f.y ), f.z ), .05 );
+  float far = min( min( f.x, f.y ), f.z );
+  if ( far <= 0. ) return normalize( d );            // a door leaf seen from the neighbouring room
+  float t = max( far, .05 );
   gNear = t / max( length( vWPos + d * t - pr ), .1 );
   return normalize( mix( d, vWPos + d * t - pr, step( .0001, t ) ) );
 }`
 
 const LIGHT = /* glsl */`
 #ifdef USE_LIGHTMAP
-  vec3 lm = texture2D( lightMap, vLightMapUv ).rgb * ${LM_RANGE.toFixed(1)};
+  vec3 lm = texture2D( lightMap, vLightMapUv ).rgb;
+  {   // deband: average jittered neighbours where they differ by no more than the 8-bit steps
+    vec2 ts = 1. / vec2( textureSize( lightMap, 0 ) );
+    float ja = 6.2832 * fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) );
+    vec3 acc = lm; float ws = 1., l0 = sqrt( dot( lm, vec3( .333 ) ) );
+    for ( int i = 0; i < 6; i ++ ) {
+      float a = ja + float( i ) * 1.0472, r = 2.5 + 5.5 * fract( ja * .7 + float( i ) * .618 );
+      vec3 q = texture2D( lightMap, vLightMapUv + vec2( cos( a ), sin( a ) ) * r * ts ).rgb;
+      float w = 1. - smoothstep( .05, .11, abs( sqrt( dot( q, vec3( .333 ) ) ) - l0 ) / max( l0, .02 ) );
+      acc += q * w; ws += w;
+    }
+    lm = acc / ws * ${LM_RANGE.toFixed(1)};
+  }
   irradiance += lm * PI;
 #endif
 #if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
@@ -158,16 +172,17 @@ export function patch(mat, room, { planar = false, before } = {}) {
 // Light strips: a white-hot centre line in an amber diffuser.
 const stripLook = (m) => {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvX = uv.y;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vFar;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvX = uv.y;')
       // same spot on screen, slightly nearer: far strips no longer fight with their frames
-      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4( mvPosition.xyz * .9985, 1. );')
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4( mvPosition.xyz * ( .9993 - .0030 * smoothstep( 4., 18., - mvPosition.z ) ), 1. );\nvFar = - mvPosition.z;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vFar;')
       .replace('#include <color_fragment>', `
         float x = abs( vX ), w = fwidth( vX );
         float core = exp( - pow( x / .62, 4. ) );
         vec3 prof = mix( vec3( .64, .275, .05 ), vec3( 1.45, 1.43, 1.32 ), core );
         diffuseColor.rgb *= mix( prof, vec3( 1.05, .92, .82 ), smoothstep( .7, 2.5, w ) );
-        diffuseColor.rgb *= mix( 1., .4, smoothstep( .8, 3., w ) );       // thinner than a pixel: calm it down`)
+        diffuseColor.rgb *= mix( 1., .4, smoothstep( .8, 3., w ) );       // thinner than a pixel: calm it down
+        diffuseColor.rgb *= mix( 1., .30, smoothstep( 9., 32., vFar ) );`)
   }
 }
 

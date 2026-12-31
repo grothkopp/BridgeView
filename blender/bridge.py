@@ -631,8 +631,6 @@ def build():
     # outer light ring sweeping over the aft deck
     c = arc(0, .35, 5.42, 108, 252, .1)
     strip(R, np.column_stack([c, CEIL(c[:, 1]) - .018]), .075, up=(0, 0, -1))
-    c = arc(0, .35, 6.6, 141, 219, .1)
-    strip(R, np.column_stack([c, CEIL(c[:, 1]) - .022]), .05, up=(0, 0, -1))
     spots(R, [(x, -5.0) for x in (-4.2, 4.2)] + [(x, -6.0) for x in (-1.6, 0, 1.6)], lambda x, y: float(CEIL(y)))
 
     # ---------------------------------------------------------- aft floor

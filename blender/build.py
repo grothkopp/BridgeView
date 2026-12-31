@@ -186,7 +186,7 @@ def door_lights(rooms):
             if n @ (c - (lo + hi) / 2 * (1, 1, 0)) < 0:
                 n = -n
             l = bpy.data.lights.new('door', 'AREA')
-            l.shape, l.size, l.size_y, l.color, l.energy = 'RECTANGLE', 1.4, 1.6, (1, .74, .48), 26
+            l.shape, l.size, l.size_y, l.color, l.energy = 'RECTANGLE', 1.4, 1.6, (1, .74, .48), 12
             o = bpy.data.objects.new('door', l)
             o.location = c + n * 1.5 + A([0, 0, .5])
             o.rotation_euler = (mathutils.Vector(c) - o.location).to_track_quat('-Z', 'Y').to_euler()
