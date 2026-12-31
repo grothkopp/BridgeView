@@ -21,49 +21,48 @@ def chair(room, x, y, z, yaw=0):
               ring_xy(0, 0, .29, .245, .21, 36, 7), ring_xy(0, 0, .31, .245, .21, 36, 7)]), 'darkmetal')
     add(rbox(.5, .5, .05, .02, 3, (0, .02, .30)), 'champagne')
     # seat
-    o = rounded([(-.265, -.27), (.265, -.27), (.30, .30), (-.30, .30)], [.05, .05, .10, .10], 6)
+    o = rounded([(-.30, -.27), (.30, -.27), (.33, .32), (-.33, .32)], [.05, .05, .12, .12], 7)
     add(pillow(o, .15, .022, .05).move(0, .05, .345), 'leather')
-    ox = rounded([(-.19, -.21), (.19, -.21), (.205, .235), (-.205, .235)], .05, 5)
+    ox = rounded([(-.22, -.21), (.22, -.21), (.235, .25), (-.235, .25)], .06, 5)
     add(pillow(ox, .02, .012, .012).move(0, .05, .487), 'leather')
     # back, built upright in the xz plane then tilted
     def up(m):                       # pad (xy, +z) -> (xz, facing +y)
         n = m.copy()
         n.V = np.stack([-m.V[:, 0], m.V[:, 2], m.V[:, 1]], 1)
         return n
-    shell = rounded([(-.25, .0), (.25, .0), (.37, .34), (.335, .50), (.215, .93), (.17, .99), (-.17, .99), (-.215, .93),
-                     (-.335, .50), (-.37, .34)], [.04, .04, .08, .08, .06, .06, .06, .06, .08, .08], 5)
+    def rear(m):                     # same, bulging to the back
+        n = m.copy()
+        n.V = np.stack([m.V[:, 0], -m.V[:, 2], m.V[:, 1]], 1)
+        return n
+    shell = rounded([(-.29, .0), (.29, .0), (.41, .34), (.385, .52), (.25, .93), (.19, 1.01), (-.19, 1.01), (-.25, .93),
+                     (-.385, .52), (-.41, .34)], [.06, .06, .16, .16, .10, .09, .09, .10, .16, .16], 8)
     back = []
-    back.append((up(pillow(shell, .10, .0, .03)), 'leather'))
-    # faceted metal rear shell
-    rs = offset(shell, -.045)
-    inn = offset(shell, -.13)
-    c = A([0, .5])
-    m = grid(np.stack([np.column_stack([rs, np.full(len(rs), .0)]),
-                       np.column_stack([rs, np.full(len(rs), -.03)]),
-                       np.column_stack([inn, np.full(len(inn), -.085)])], 1), closed_u=True, maxlen=9)
-    cap = fan(np.column_stack([inn, np.full(len(inn), -.085)]))
-    back.append((up(join([m.orient_to((0, .5, -9)), cap.orient_to((0, .5, -9))])), 'darkmetal'))
-    # centre panel, bolsters, headrest
-    ctr = rounded([(-.165, .03), (.165, .03), (.205, .36), (.165, .66), (-.165, .66), (-.205, .36)],
-                  [.03, .03, .06, .07, .07, .06], 5)
-    back.append((up(pillow(ctr, .055, .022, .02).move(0, 0, .085)), 'leather'))
-    low = rounded([(-.15, .03), (.15, .03), (.165, .26), (-.165, .26)], [.03, .03, .05, .05], 5)
-    back.append((up(pillow(low, .02, .016, .014).move(0, 0, .148)), 'leather'))
+    back.append((up(pillow(shell, .085, .0, .035)), 'leather'))
+    back.append((rear(pillow(offset(shell, -.012), .035, .055, .030, rings=9)), 'steel'))
+    path = np.column_stack([resample(shell, .03, True), np.zeros(len(resample(shell, .03, True)))])
+    piping = sweep(ring_xy(0, 0, 0, .010, .010, 10)[:, :2], path, up=(0, 0, 1), closed=True)
+    back.append((up(piping), 'champagne'))
+    sp = rounded([(-.045, .10), (.045, .10), (.03, .84), (-.03, .84)], .025, 5)
+    back.append((rear(pillow(sp, .028, .0, .012).move(z=.072)), 'champagne'))
+    # quilted centre, bolsters, headrest
+    for y0, y1, w0, w1 in ((.03, .235, .175, .205), (.245, .45, .207, .215), (.46, .665, .213, .175)):
+        ctr = rounded([(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)], .035, 5)
+        back.append((up(pillow(ctr, .055, .026, .028).move(0, 0, .075)), 'leather'))
     for s in (-1, 1):
-        bo = [(s * .21, .06), (s * .255, .05), (s * .36, .345), (s * .325, .50), (s * .235, .80), (s * .185, .72), (s * .222, .37)]
+        bo = [(s * .215, .05), (s * .275, .05), (s * .398, .345), (s * .37, .52), (s * .262, .82), (s * .195, .72), (s * .232, .40)]
         bo = rounded(bo if s > 0 else bo[::-1], .035, 4)
-        back.append((up(pillow(bo, .085, .025, .03).move(0, 0, .06)), 'leather'))
-    hd = rounded([(-.165, .735), (.165, .735), (.15, .955), (-.15, .955)], .045, 5)
+        back.append((up(pillow(bo, .095, .03, .035).move(0, 0, .06)), 'leather'))
+    hd = rounded([(-.185, .72), (.185, .72), (.17, .965), (-.17, .965)], .06, 6)
     back.append((up(pillow(hd, .085, .018, .035).move(0, 0, .075)), 'leather'))
     for m, mat in back:
         add(m.rot('x', 11).move(0, -.235, .40), mat)
     # armrests
     for s in (-1, 1):
-        add(rbox(.105, .60, .07, .022, 4).rot('x', -3).move(s * .395, .06, .60), 'champagne')
-        add(rbox(.09, .50, .235, .03, 4).move(s * .39, .045, .375), 'darkmetal')
-        add(rbox(.02, .54, .28, .008, 2).move(s * .443, .05, .345), 'champagne')
-        add(rbox(.075, .30, .014, .006, 2).rot('x', -3).move(s * .395, -.03, .673), 'leather')
-        g = rbox(.06, .14, .006, .002, 1).rot('x', -3).move(s * .395, .24, .660)
+        add(rbox(.105, .60, .07, .022, 4).rot('x', -3).move(s * .435, .06, .60), 'champagne')
+        add(rbox(.09, .50, .235, .03, 4).move(s * .425, .045, .375), 'darkmetal')
+        add(rbox(.022, .54, .28, .009, 3).move(s * .480, .05, .345), 'champagne')
+        add(rbox(.075, .30, .014, .006, 2).rot('x', -3).move(s * .435, -.03, .673), 'leather')
+        g = rbox(.06, .14, .006, .002, 1).rot('x', -3).move(s * .435, .24, .660)
         add(g, 'blackglass')
     for m, mat, lm in parts:
         room.add(m.rot('z', yaw).move(x, y, z), mat, lm=lm)
@@ -179,15 +178,25 @@ def cap(room, a, r0=3.86, r1=4.95, w=5.0, h=1.23):
     """Sculpted end block of a console bank."""
     z = PZ
     pr = rounded([(r0, 0), (r1, 0), (r1, h), (r0 + .42, h), (r0, h - .42)], [.02, .02, .06, .30, .12], 8)
-    for da, grow, mat in ((0, 0, 'ivory'), (-w * .62, .025, 'champagne'), (w * .62, .025, 'champagne')):
-        q = offset(pr, grow)
-        ww = w if mat == 'ivory' else w * .24
-        P = arc(0, 0, 1, a + da - ww / 2, a + da + ww / 2, .012)
-        # profile is (radius, z); radial sweep on the unit circle
-        th = np.radians(np.linspace(a + da - ww / 2, a + da + ww / 2, 7))
-        G = np.stack([np.outer(np.sin(th), q[:, 0]), np.outer(np.cos(th), q[:, 0]),
-                      np.broadcast_to(q[:, 1] + z - (PZ if False else 0), (7, len(q)))], 2)
-        room.add(join([grid(G, closed_v=True), fan(G[0]), fan(G[-1])]).orient_out(), mat, lm=1.2)
+    e = math.degrees(.075 / 4.4)              # edge radius seen as an angle
+    rows = []
+    for k in np.linspace(0, math.pi / 2, 6):
+        rows.append((a - w / 2 - .6 + e * (1 - math.sin(k)), -.075 * (1 - math.cos(math.pi / 2 - k))))
+    rows = [(x, -.075 * (1 - math.sin(k))) for k, x in ((k, a - w / 2 - .6 + e * (1 - math.cos(k))) for k in np.linspace(0, math.pi / 2, 6))]
+    mid = [(x, 0) for x in np.linspace(rows[-1][0], 2 * a - rows[-1][0], 6)[1:-1]]
+    rows = rows + mid + [(2 * a - x, o) for x, o in rows[::-1]]
+    def body(rows, grow, mat, lm=1.2):
+        G = []
+        for x, o in rows:
+            q, th = offset(pr, o + grow), math.radians(x)
+            G.append(np.column_stack([math.sin(th) * q[:, 0], math.cos(th) * q[:, 0], q[:, 1] + z]))
+        c, d = G[0].mean(0), G[-1].mean(0)
+        room.add(grid(A(G), closed_v=True).orient_out(), mat, lm=lm)
+        room.add(fan(G[0]).orient_to(c + (c - d) * 5), mat, lm=lm); room.add(fan(G[-1]).orient_to(d + (d - c) * 5), mat, lm=lm)
+    body(rows, 0, 'steel')
+    for sg in (-1, 1):
+        x = a + sg * w * .30
+        body([(x - .10, .004), (x + .10, .004)], 0, 'gold', .4)
     t0, t1 = math.radians(a - w / 2), math.radians(a + w / 2)
     c = lambda t, r: (r * math.sin(t), r * math.cos(t))
     room.wall(c(t0, r0), c(t1, r0), c(t1, r1 + .6))
@@ -474,9 +483,9 @@ def build():
         slant = lambda e: .10 * np.sign(e) * min(1, abs(e) / 2)
         g = .075
         lows.append(rounded([(a + g + slant(a), zl0), (b - g + slant(b), zl0), (b - g - slant(b) * .6, zl1), (a + g - slant(a) * .6, zl1)], .09, 6))
-    wb, wt = math.radians(47) * RR, math.radians(61) * RR
-    zb, zt = s_of_z(2.56), s_of_z(4.36)
-    big = rounded([(-wb, zb), (0, zb), (wb, zb), (wt, zt - .35), (wt - .35, zt), (0, zt + .06), (-wt + .35, zt), (-wt, zt - .35)],
+    wb, wt = math.radians(54) * RR, math.radians(65.5) * RR
+    zb, zt = s_of_z(2.52), s_of_z(4.40)
+    big = rounded([(-wb, zb), (0, zb), (wb, zb), (wt, zt - .42), (wt - .42, zt), (0, zt + .05), (-wt + .42, zt), (-wt, zt - .42)],
                   [.55, 0, .55, .45, .45, 0, .45, .45], 10)
     outer = [(-al, 0), (al, 0), (al, S[-1]), (-al, S[-1])]
     R.add(plate(outer, lows + [big], FM, cell=.16, depth=0).orient_to((0, 0, 2)), 'ivory', lm=1.1)
@@ -489,15 +498,22 @@ def build():
     L = resample(big, .07, True)
     prev = L
     steps = [(0.00, 0.0, -.16, 'ivory'), (-.0, -.16, -.16, 'champagne')]
-    R.add(grid(np.stack([FM(L, 0), FM(L, -.13)], 1), closed_u=True).orient_to(c0), 'champagne', lm=1.2)
-    L2 = offset(L, -.055)
-    R.add(grid(np.stack([FM(L, -.13), FM(L2, -.13)], 1), closed_u=True).orient_to(c0 * (.2, .2, 1)), 'rubber', lm=.6)
-    R.add(grid(np.stack([FM(L2, -.13), FM(L2, -.24)], 1), closed_u=True).orient_to(c0), 'steel', lm=1)
+    lp, dp = L, 0.0
+    for depth, inset, mat in ((-.12, .05, 'champagne'), (-.23, .05, 'steel'), (-.34, .0, 'champagne')):
+        R.add(grid(np.stack([FM(lp, dp), FM(lp, depth)], 1), closed_u=True).orient_to(c0), mat, lm=1.2)
+        if inset:
+            n2 = offset(lp, -inset)
+            R.add(grid(np.stack([FM(lp, depth), FM(n2, depth)], 1), closed_u=True).orient_to(c0 * (.2, .2, 1)), 'steel' if mat == 'champagne' else 'champagne')
+            e_ = offset(lp, -.012)
+            P_, N_ = outline_on(FM, e_, depth, .07)
+            R.add(swp_n([(-.004, -.004), (.004, -.004), (.004, .004), (-.004, .004)], P_, N_), 'rubber', lm=.2)
+            lp = n2
+        dp = depth
     rim(R, FM, big, .085, .055, 'champagne', step=.07)
     channel(R, FM, offset(big, .155), .055)
     rim(R, FM, offset(big, .235), .05, .035, 'champagne', step=.07)
-    R.front = [[float(v) for v in p] for p in FM(resample(offset(big, -.06), .15, True), -.10)]
-    m = plate(offset(big, .0), (), lambda q, d: FM(q, d - .10), cell=.25).orient_to((0, 0, 2))
+    R.front = [[float(v) for v in p] for p in FM(resample(offset(big, -.10), .15, True), -.30)]
+    m = plate(offset(big, .0), (), lambda q, d: FM(q, d - .30), cell=.25).orient_to((0, 0, 2))
     lo, hi = m.UV.reshape(-1, 2).min(0), m.UV.reshape(-1, 2).max(0)
     q0 = (m.UV - lo) / (hi - lo)
     R.add(m, 'frontglass', lm=.02, uv0=q0, node='frontscreen')

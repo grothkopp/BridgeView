@@ -75,10 +75,9 @@ save('deck.webp', rgb2); save('deck_r.webp', np.repeat((ro2 * j + .9 * (1 - j))[
 rgb, ro = stone(50, -.30, .16)
 save('marble.webp', rgb)
 # brushed metal: long streaks (roughness + faint normal)
-st = spec(N, N, .55, 2, 500, ax=14, ay=1, seed=70)
-bl = spec(N, N, 1.6, 1, 40, seed=71)
-save('brushed_r.webp', np.repeat((.5 + .075 * st + .05 * bl)[..., None], 3, 2), 80)
-save('brushed_n.webp', normal(st, .035), 85)
+st = spec(N, N, .15, 24, 500, ax=40, ay=1, seed=70)
+save('brushed_r.webp', np.repeat((.5 + .032 * st)[..., None], 3, 2), 80)
+save('brushed_n.webp', normal(st, .03), 85)
 # pearl paint: barely visible orange peel and smudges
 pe = spec(512, 512, .9, 20, 200, seed=75)
 save('pearl_r.webp', np.repeat((.5 + .06 * spec(512, 512, 1.7, 1, 60, seed=76))[..., None], 3, 2), 75)

@@ -17,6 +17,7 @@ def A(x):
 
 class Mesh:
     """Triangle/quad soup. F is (k,4) with -1 in the last slot for triangles."""
+    strip = 0                 # 1: closed sweep, so light strips know their centre line
 
     def __init__(self, V, F, UV, C):
         self.V = A(V).reshape(-1, 3)
@@ -25,14 +26,18 @@ class Mesh:
         self.C = np.asarray(C, dtype=np.int64).reshape(-1)
 
     def copy(self):
-        return Mesh(self.V.copy(), self.F.copy(), self.UV.copy(), self.C.copy())
+        m = Mesh(self.V.copy(), self.F.copy(), self.UV.copy(), self.C.copy())
+        m.strip = self.strip
+        return m
 
     def flip(self):
         F, UV = self.F.copy(), self.UV.copy()
         q = F[:, 3] >= 0
         F[q], UV[q] = F[q][:, ::-1], UV[q][:, ::-1]
         F[~q, :3], UV[~q, :3] = F[~q][:, 2::-1], UV[~q][:, 2::-1]
-        return Mesh(self.V, F, UV, self.C)
+        m = Mesh(self.V, F, UV, self.C)
+        m.strip = self.strip
+        return m
 
     def normals(self):
         a, b, c = (self.V[self.F[:, i]] for i in range(3))
@@ -276,7 +281,9 @@ def sweep(prof, path, up=(0, 0, 1), closed=False, solid=True, normals=None, maxl
         for ring in (P[0], P[-1]):
             caps.append(fan(ring))
         m = join([m] + caps)
-    return m.orient_out() if solid else m
+    m = m.orient_out() if solid else m
+    m.strip = 1 if solid else 0
+    return m
 
 
 def fan(ring):
@@ -296,7 +303,7 @@ def fan(ring):
     F = A([[*t, -1] for t in tris]).astype(int)
     if not len(F):
         return Mesh(np.zeros((0, 3)), np.zeros((0, 4)), np.zeros((0, 4, 2)), [])
-    m = Mesh(ring, F, uv[np.where(F < 0, 0, F)], np.zeros(len(F)))
+    m = Mesh(ring, F, uv[np.where(F < 0, F[:, :1], F)], np.zeros(len(F)))
     nn = m.normals()
     bad = (nn @ n) < 0
     m.F[bad, :3], m.UV[bad, :3] = m.F[bad][:, 2::-1], m.UV[bad][:, 2::-1]
@@ -341,7 +348,7 @@ def plate(outer, holes=(), fmap=None, cell=.25, depth=0.0, chart=4.0):
     ch = ((c - lo) / chart).astype(int)
     C = ch[:, 0] * (ch[:, 1].max() + 1) + ch[:, 1]
     V = fmap(v, 0.0)
-    m = Mesh(V, F, v[np.where(F < 0, 0, F)], C)
+    m = Mesh(V, F, v[np.where(F < 0, F[:, :1], F)], C)
     out = [m]
     if depth:
         for L in loops[1:]:
@@ -451,30 +458,54 @@ def ring_xy(cx, cy, z, rx, ry, n=20, p=2.0, tilt=0.0):
 
 # --------------------------------------------------------------------- layout
 def pack(sizes, pad):
-    """Shelf-pack boxes into the unit square. Returns scale, positions, swap."""
+    """Skyline-pack boxes into the unit square. pad: number or one per box.
+    Returns scale, positions, swap."""
     s = A(sizes)
+    pad = np.broadcast_to(A(pad), len(s))
     swap = s[:, 1] > s[:, 0]
     s = np.where(swap[:, None], s[:, ::-1], s)
-    order = np.lexsort((-s[:, 0], -s[:, 1]))
+    area = s.prod(1).sum()
 
     def attempt(k):
-        x = y = h = 0.0
+        W = s * k + pad[:, None]
+        if W.max() > 1:
+            return None
+        order = np.lexsort((-W[:, 0], -W[:, 1]))
         pos = np.zeros_like(s)
+        sky = [[0.0, 0.0, 1.0]]                  # x, height, width
         for i in order:
-            w, hh = s[i] * k + pad
-            if w > 1:
+            w, h = W[i]
+            best = None
+            for a in range(len(sky)):
+                x = sky[a][0]
+                if x + w > 1 + 1e-12:
+                    break
+                y, b, left = 0.0, a, w
+                while left > 1e-12:
+                    y = max(y, sky[b][1])
+                    if best and y >= best[0]:
+                        break
+                    left -= sky[b][2]; b += 1
+                else:
+                    best = (y, a, x)
+            if best is None or best[0] + h > 1:
                 return None
-            if x + w > 1:
-                x, y, h = 0.0, y + h, 0.0
-            if y + hh > 1:
-                return None
+            y, a, x = best
             pos[i] = x, y
-            x += w
-            h = max(h, hh)
+            end = x + w
+            new = [x, y + h, w]
+            b = a
+            while b < len(sky) and sky[b][0] + sky[b][2] <= end + 1e-12:
+                b += 1
+            tail = []
+            if b < len(sky) and sky[b][0] < end:
+                tail = [[end, sky[b][1], sky[b][0] + sky[b][2] - end]]; b += 1
+            sky[a:b] = [new] + tail
+            if a and abs(sky[a - 1][1] - sky[a][1]) < 1e-12:
+                sky[a - 1][2] += sky[a][2]; del sky[a]
         return pos
-    lo, hi = 0.0, 1.0 / max(1e-6, s[:, 0].max())
-    best = None
-    for _ in range(26):
+    lo, hi, best = 0.0, min(1.0 / max(1e-6, s[:, 0].max()), (1 / max(area, 1e-9)) ** .5), None
+    for _ in range(11):
         mid = (lo + hi) / 2
         p = attempt(mid)
         if p is None:

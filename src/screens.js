@@ -121,7 +121,7 @@ export function consoleMaterial(name, room) {
 // Aft mission display: orbital chart by default, or any texture handed in later.
 export function rearMaterial(room, sky) {
   const uniforms = {
-    tEarth: { value: sky.earth }, tClouds: sky.uniforms.tClouds, uTime: shared.uTime,
+    tEarth: { value: sky.earth }, tClouds: { value: sky.clouds }, uTime: shared.uTime,
     tContent: { value: null }, uContent: { value: 0 }, uAspect: { value: 4.74 / 1.64 },
   }
   const m = new THREE.ShaderMaterial({
@@ -196,13 +196,17 @@ export function coreMaterial() {
       void main() {
         vec2 c = vP.xz - vec2( -5.6, 34.3 ); float a = atan( c.x, c.y );
         float f = abs( dot( normalize( vN ), normalize( vV ) ) );
-        float rib = .55 + .45 * smoothstep( .1, .5, abs( fract( a * 9.55 ) - .5 ) );
-        float y = vP.y;
-        float fl = n( vec2( a * 7., y * 1.3 - uTime * 1.6 ) ) * .6 + n( vec2( a * 19., y * 3.1 - uTime * 3.2 ) ) * .4;
-        float pulse = pow( .5 + .5 * sin( y * 1.7 - uTime * 2.1 ), 6. );
-        float sp = pow( n( vec2( a * 60., y * 22. - uTime * 2. ) ), 9. );
-        vec3 col = vec3( .02, .62, .54 ) * ( .35 + 1.5 * fl * fl + .8 * pulse ) * rib;
-        col += vec3( .25, 1., .92 ) * ( 2.8 * pow( f, 9. ) * ( .7 + .5 * fl ) + 2.2 * sp );
+        float k = a * 26. / 6.28318, id = floor( k ), x = ( fract( k ) - .5 ) * 2.;     // glass tubes side by side
+        float y = vP.y, tube = sqrt( max( 0., 1. - x * x ) );
+        float gap = smoothstep( 1., .80, abs( x ) );
+        float fl = n( vec2( id * 7.3 + x * .6, y * 1.6 - uTime * ( 1.2 + .5 * h( vec2( id, 1. ) ) ) ) ) * .65 + n( vec2( id * 3.1 + x * 2., y * 6. - uTime * 3.2 ) ) * .35;
+        float pulse = pow( .5 + .5 * sin( y * 1.7 - uTime * 2.1 + id * .35 ), 6. );
+        float wob = ( n( vec2( id * 9., y * 3.4 - uTime * 2.4 ) ) - .5 ) * .10;
+        float fil = exp( - pow( ( x - wob ) / .16, 2. ) );
+        vec3 col = vec3( .012, .30, .27 ) * ( .25 + 1.3 * fl * fl + .5 * pulse ) * ( .35 + .65 * tube );
+        col += vec3( .16, 1., .88 ) * fil * ( .5 + 3.4 * fl * fl + 1.6 * pulse );
+        col += vec3( .5, .8, .8 ) * .20 * exp( - pow( ( x + .55 ) / .10, 2. ) );
+        col *= gap;
         gl_FragColor = vec4( col * ( .55 + .6 * f ), 1. );
       }`,
   })

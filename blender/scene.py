@@ -4,18 +4,18 @@ import random
 import numpy as np
 from kit import *
 
-WARM = (1.0, .66, .35)
+WARM = (1.0, .76, .50)
 CYAN = (.10, .85, .80)
 
 # name: (base colour, metallic, roughness, emission colour, emission strength)
 MATS = {
-    'ivory':     ((.70, .635, .555), 0, .42, None, 0),
-    'champagne': ((.60, .47, .34), 1, .30, None, 0),
-    'steel':     ((.42, .36, .30), 1, .34, None, 0),
-    'darkmetal': ((.13, .115, .10), 1, .38, None, 0),
-    'gold':      ((.83, .56, .25), 1, .24, None, 0),
-    'stone':     ((.165, .155, .148), 0, .20, None, 0),
-    'deck':      ((.185, .172, .160), 0, .22, None, 0),
+    'ivory':     ((.70, .66, .61), 0, .40, None, 0),
+    'champagne': ((.64, .56, .47), 1, .28, None, 0),
+    'steel':     ((.50, .475, .45), 1, .32, None, 0),
+    'darkmetal': ((.15, .142, .135), 1, .36, None, 0),
+    'gold':      ((.83, .59, .30), 1, .24, None, 0),
+    'stone':     ((.25, .24, .235), 0, .20, None, 0),
+    'deck':      ((.24, .23, .22), 0, .22, None, 0),
     'marble':    ((.55, .48, .405), 0, .22, None, 0),
     'leather':   ((.66, .585, .47), 0, .42, None, 0),
     'blackglass': ((.012, .013, .015), 0, .08, None, 0),
@@ -58,11 +58,20 @@ class Room:
         self.circles = []
         self.floors = []      # (kind, params, z)
         self.probes = []
+        self.blockers = []        # shells that only exist while baking, against light leaks
         self.node = ''
 
     def add(self, m, mat, lm=1.0, col=None, uv0=None, node=None):
         if isinstance(m, (list, tuple)):
             m = join(m)
+        if uv0 is None and mat in ('glow', 'glowsoft') and len(m.F):
+            w = m.UV[..., 1]                      # -1..1 across the diffuser
+            if m.strip:
+                per = w.max(); hw = max(per / 4 - .01, .004)
+                x = (w - per / 2 - hw) / hw
+            else:
+                x = 2 * (w - w.min()) / max(np.ptp(w), 1e-6) - 1
+            uv0 = np.stack([m.UV[..., 0], np.clip(x, -1.5, 1.5)], 2)
         self.parts.append(dict(m=m, mat=mat, lm=lm, col=col, uv0=uv0,
                                node=self.node if node is None else node))
         return m
@@ -282,8 +291,8 @@ def pothos(room, x, y, z, rnd, stems=14, drop=.9, spread=.35, size=.075, out=(0,
                 b = rnd.uniform(0, TAU)
                 s = size * rnd.uniform(.7, 1.25)
                 lv.append(place_leaf(leaf(s * 1.45, s * .55, .4), c[k], b, rnd.uniform(-1.2, -.1), rnd.uniform(-.5, .5)))
-    room.add(lv, 'leaf', lm=.7)
-    room.add(st, 'leaf', lm=.3)
+    room.add(lv, 'leaf', lm=.3)
+    room.add(st, 'leaf', lm=.1)
 
 
 def bush(room, x, y, z, rnd, n=90, h=.38, r=.3, size=.06):
@@ -299,8 +308,8 @@ def bush(room, x, y, z, rnd, n=90, h=.38, r=.3, size=.06):
                 s = size * rnd.uniform(.7, 1.3)
                 lv.append(place_leaf(leaf(s * 1.9, s * .36, .45), c[k], a - math.pi / 2 + sd * rnd.uniform(.5, 1.3),
                                      rnd.uniform(-.2, .7)))
-    room.add(lv, 'leaf', lm=.7)
-    room.add(st, 'leaf', lm=.3)
+    room.add(lv, 'leaf', lm=.3)
+    room.add(st, 'leaf', lm=.1)
 
 
 def planter(room, x, y, z, rnd, r=.19, h=.46, crown=.95, spread=.52, n=190, mat='champagne'):

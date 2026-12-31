@@ -41,7 +41,7 @@ def materials():
         mix = nt.nodes.new('ShaderNodeMix')
         mix.data_type, mix.blend_type = 'RGBA', 'MULTIPLY'
         mix.inputs[0].default_value = 1
-        mix.inputs[6].default_value = (*c, 1)
+        mix.inputs[6].default_value = (*(v * (.55 if met and '--bake' in argv else 1) for v in c), 1)
         nt.links.new(att.outputs[0], mix.inputs[7])
         nt.links.new(mix.outputs[2], b.inputs['Base Color'])
         # baking treats metal as a diffuse bounce so light still spreads
@@ -60,7 +60,7 @@ def make_objects(room, mats):
     for p in room.parts:
         groups.setdefault(p['node'], []).append(p)
     # one shared lightmap atlas per room
-    charts = []
+    charts, pads = [], []
     for p in room.parts:
         m = p['m']
         k = int(m.C.max()) + 1
@@ -72,8 +72,9 @@ def make_objects(room, mats):
         p['lo'], p['first'], p['used'] = lo, len(charts), used
         for a, b, u in zip(lo, hi, used):
             charts.append((b - a) * p['lm'] if u else (0, 0))
-    pad = 5 / room.res
-    k, pos, swap = pack(charts, pad)
+            pads.append((2 if p["mat"] == "leaf" else 4) / room.res if u else 0)
+    pads = A(pads)
+    k, pos, swap = pack(charts, pads)
     print(f'[{room.name}] charts {len(charts)}  texel {1000 / (k * room.res):.1f} mm')
     objs = []
     for node, parts in groups.items():
@@ -86,7 +87,7 @@ def make_objects(room, mats):
             uv = (m.UV - p['lo'][m.C][:, None]) * p['lm'] * k
             sw = swap[c]
             uv[sw] = uv[sw][:, :, ::-1]
-            U1.append(uv + pos[c][:, None] + pad / 2)
+            U1.append(uv + pos[c][:, None] + pads[c][:, None, None] / 2)
             U0.append(m.UV if p['uv0'] is None else p['uv0'])
             f = m.F.copy(); f[f >= 0] += nv
             Q.append(f); V.append(m.V); nv += len(m.V)
@@ -119,6 +120,11 @@ def make_objects(room, mats):
         bpy.context.collection.objects.link(ob)
         ob['room'] = room.name
         objs.append(ob)
+    for m in room.blockers:
+        me = bpy.data.meshes.new('blocker')
+        me.from_pydata(m.V.tolist(), [], [[int(i) for i in f if i >= 0] for f in m.F])
+        me.materials.append(mats['rubber'])
+        bpy.context.collection.objects.link(bpy.data.objects.new('blocker', me))
     return objs
 
 
@@ -156,8 +162,8 @@ def planet_light():
     # faint starlight and planet shine for the dome, the hangar mouth and side windows
     area((14, -18, 9), (12, -22.4, 0), (9, 9), (.30, .50, 1.0), 420)
     area((2, -76, 5), (2, -60, 1), (16, 6), (.25, .48, 1.0), 900)
-    area((-14, -19.6, 3), (-6, -19.6, 1), (8, 3), (.30, .52, 1.0), 260)
-    area((-12, -10.9, 3), (-5, -10.9, 1), (4, 3), (.30, .52, 1.0), 200)
+    area((-14, -19.6, 3), (-6, -19.6, 1), (8, 3), (.30, .52, 1.0), 120)
+    area((-12, -10.9, 3), (-5, -10.9, 1), (4, 3), (.30, .52, 1.0), 90)
 
 
 CAMS = {

@@ -57,6 +57,9 @@ def walls(R, plan, top, holes=(), c=None, mat='ivory', cell=.25, closed=True):
     F.holes = holes(F) if callable(holes) else list(holes)
     out = [(0, 0), (W.length, 0), (W.length, top), (0, top)]
     R.add(plate(out, F.holes, F, cell=cell).orient_to((*c, top / 2)), mat)
+    sb = np.arange(0, W.length, .15)
+    for z0, z1 in ((-.10, .60), (top - .30, top + .30)):
+        R.blockers.append(grid(np.stack([F(np.column_stack([sb, np.full(len(sb), z)]), -.04) for z in (z0, z1)], 1), closed_u=closed, maxlen=99))
     return F
 
 
@@ -196,7 +199,7 @@ def corridor():
     L = Y0 - Y1
     # cross-section: superelliptic arch, from starboard floor over to port floor
     prof = rounded([(HW, 0), (HW, CH), (-HW, CH), (-HW, 0)], [0, .85, .85, 0], 14, False)
-    prof = resample(prof, .16)
+    prof = resample(prof, .05)
     seg = np.linalg.norm(np.diff(prof, axis=0), axis=1)
     S = np.concatenate([[0], np.cumsum(seg)])
     d = np.gradient(prof, axis=0)
@@ -229,20 +232,20 @@ def corridor():
     for i in range(n):
         u = (i + .5) * BAY
         if i % 3 == 1 and all(abs(u - (Y0 - y)) > 1.6 for y, s in DOORS.values() if s > 0):
-            h = ellipse(.27, .27, u, 1.72, 28)
+            h = ellipse(.34, .34, u, 1.74, 48)
             holes.append(h); ports.append((u, h))
     R.add(plate([(0, 0), (L, 0), (L, T), (0, T)], holes, F, cell=.2, chart=3.4).orient_to((CX, (Y0 + Y1) / 2, 1.5)), 'ivory')
     for u, h in ports:
-        reveal(R, F, h, .16, 'champagne', 1.2)
-        rim(R, F, h, .09, .06, step=.05)
-        rim(R, F, offset(h, .09), .025, .03, 'gold', step=.05)
+        reveal(R, F, h, .10, 'steel', 1.2)
+        rim(R, F, h, .10, .075, 'steel', step=.04)
+        rim(R, F, offset(h, .10), .028, .035, 'gold', step=.04)
     # ribs with light bands
     for i in range(n + 1):
         u = i * BAY
         if any(abs(u - (Y0 - y)) < .95 for y, _ in DOORS.values()):
             continue
-        v = np.linspace(0, T, 60)
-        q = np.column_stack([np.full(60, u), v])
+        v = np.linspace(0, T, 130)
+        q = np.column_stack([np.full(130, u), v])
         P = F(q, 0); N = (F(q, 1e-3) - P) / 1e-3
         R.add(sweep(rounded([(-.17, -.02), (.17, -.02), (.12, .10), (-.12, .10)], [0, 0, .035, .035], 4), P, normals=N), 'ivory')
         P2 = P + N * .102
@@ -257,9 +260,9 @@ def corridor():
     for i in range(n):
         u = (i + .5) * BAY
         busy = lambda sd: any(abs(u - (Y0 - y)) < 1.5 for y, s in DOORS.values() if s == sd)
-        if i % 3 != 0 and not busy(1):
-            wall_console(R, Fs, u, 1.16, ((i * 3) % 12,), .70)
-        elif not busy(1):
+        if not busy(1):
+            wall_console(R, Fs, u, 1.34, ((i * 3) % 12, (i * 3 + 7) % 12), .70)
+        if i % 3 == 0 and not busy(1):
             wall_screen(R, Fs, u, 1.62, .62, .42, (i * 5) % 12)
         if not busy(-1):
             if i % 4 == 2:
@@ -323,7 +326,7 @@ def ready():
         r['door'] = arch(1.9, 2.5, .72, F.at(-4.15, y1), 0)
         for i, y in enumerate((-9.6, -10.9, -12.2)):
             r[f'w{i}'] = rrect(.62, 1.9, .30, F.at(x0, y), 1.62)
-        r['shelf'] = rrect(2.5, .95, .16, F.at(-4.3, y0), 1.62)
+        r['shelf'] = rrect(3.9, 1.12, .14, F.at(-4.3, y0), 1.66)
         r['sofa'] = rrect(2.6, 1.05, .3, F.at(x1, -10.9), 1.55)
         return list(r.values())
     F = walls(R, plan, H, holes, c)
@@ -335,15 +338,21 @@ def ready():
     for h, d in ((sh, .34), (so, .10)):
         reveal(R, F, h, d); backing(R, F, h, d); rim(R, F, h, .05, .04)
     s = sh.mean(0)[0]
-    for z in (2.02,):
-        q = np.column_stack([np.linspace(s - 1.1, s + 1.1, 12), np.full(12, z)])
-        strip(R, F(q, -.315), .04, up=F(A([[s, 1]]), 1)[0] - F(A([[s, 1]]), 0)[0])
-    lit_seam(R, F, s - 1.2, s + 1.2, 1.06, .04)
+    up_ = F(A([[s, 1]]), 1)[0] - F(A([[s, 1]]), 0)[0]
+    board = lambda z, w: R.add(rbox(w, .30, .028, .008, 2).move(*F(A([[s, z]]), -.17)[0][:2], z - .028), 'wood', lm=1.3)
+    board(1.66, 3.88)
+    for z in (2.16, 1.60):
+        q = np.column_stack([np.linspace(s - 1.80, s + 1.80, 16), np.full(16, z)])
+        strip(R, F(q, -.315), .035, up=up_)
+    lit_seam(R, F, s - 1.9, s + 1.9, .98, .04)
     p = F(A([[s, 1.15]]), -.17)[0]
-    book_row(R, p[0] - 1.12, p[1], 1.146, .85, rnd)
-    book_stack(R, p[0] + .02, p[1], 1.146, rnd, 3)
-    v = vase(R, p[0] + .72, p[1] + .06, 1.146, .10)
-    pothos(R, p[0] + .72, p[1] + .10, v, rnd, 12, .8, .28, .075, (0, .16), 40)
+    for x_, z_, n_ in ((-1.80, 1.112, .95), (.10, 1.112, .55), (1.05, 1.112, .75), (-1.80, 1.662, .55), (-.30, 1.662, .95), (1.25, 1.662, .5)):
+        book_row(R, p[0] + x_, p[1], z_, n_, rnd)
+    book_stack(R, p[0] - .55, p[1], 1.112, rnd, 4)
+    vase(R, p[0] + .88, p[1], 1.112, .085, 'steel')
+    bowl(R, p[0] - .72, p[1], 1.662, .12)
+    v = vase(R, p[0] + .95, p[1] + .04, 1.662, .10, 'steel')
+    pothos(R, p[0] + .95, p[1] + .08, v, rnd, 16, 1.0, .30, .075, (0, .18), 46)
     # art panel: orbital chart opposite the windows
     s = so.mean(0)[0]
     x = np.linspace(s - 1.3, s + 1.3, 9)
@@ -396,7 +405,8 @@ def ready():
     spots(R, [(-5.6, -10.8), (-3.0, -10.8)], lambda x, y: H + .16)
     skirting(R, F, 0, F.length)
     floor(R, plan)
-    R.add(plate(rrect(3.4, 2.4, .5, -4.3, -10.0), cell=.4).move(z=.006).orient_to((0, 0, 9)), 'carpet')
+    R.add(slab(rrect(3.4, 2.4, .5, -4.3, -10.0), 0, .022, .008), 'carpet')
+    R.add(sweep(ring_xy(0, 0, 0, .014, .010, 8)[:, :2], P3(resample(rrect(3.4, 2.4, .5, -4.3, -10.0), .08, True), .012), up=(0, 0, 1), closed=True), 'gold', lm=.6)
     collide(R, F, [hd])
     slide_door(R, 'ready', -4.15, -7.45, 'y', 1.94, 2.66, .74)
     R.probes = [(-4.2, -10.8, 1.6)]
@@ -504,8 +514,7 @@ def mess():
 
     def holes(F):
         s = F.at(xa, (ya + yb) / 2)
-        big = [rounded([(s + a + .10, 1.12), (s + b - .10, 1.12), (s + b - .10, 2.55), (s + a + .10, 2.55)], .28, 8)
-               for a, b in ((-3.0, -1.0), (-1.0, 1.0), (1.0, 3.0))]
+        big = [resample(rounded([(s - 3.35, .98), (s + 3.35, .98), (s + 3.05, 2.62), (s - 3.05, 2.62)], [.40, .40, .55, .55], 10), .12, True)]
         r = [arch(1.5, 2.12, .5, F.at(xb, -19.0), 0)] + big
         r += [rrect(2.2, .62, .2, F.at(-5.6, ya), 1.75), rrect(2.8, .62, .2, F.at(-.9, yb), 1.82)]
         return r
@@ -513,12 +522,21 @@ def mess():
     hd = F.holes[0]
     reveal(R, F, hd, .3); rim(R, F, hd, .10, .07)
     channel_arch(R, F, hd.mean(0)[0], 1.5, 2.12, .5, .18)
-    for h in F.holes[1:4]:
-        win(R, F, h, .18, .07, None)
+    h = F.holes[1]
     s = F.at(xa, (ya + yb) / 2)
-    fr = rounded([(s - 3.1, .98), (s + 3.1, .98), (s + 3.1, 2.70), (s - 3.1, 2.70)], .42, 10)
-    channel(R, F, fr, .055)
-    for h in F.holes[4:]:
+    reveal(R, F, h, .12, 'champagne'); reveal(R, lambda q, d: F(q, d - .12), offset(h, -.04), .14, 'steel')
+    m = F(offset(h, 0), -.12), F(offset(h, -.04), -.12)
+    R.add(grid(np.stack(m, 1), closed_u=True).orient_to((*c, 1.8)), 'champagne')
+    rim(R, F, h, .09, .06); channel(R, F, offset(h, .155), .055); rim(R, F, offset(h, .235), .04, .03)
+    for k in (-1.62, 0, 1.62):
+        q = np.column_stack([np.full(14, s + k), np.linspace(.96, 2.64, 14)])
+        P = F(q, -.17); N = (F(q, 1e-3) - F(q, 0)) / 1e-3
+        R.add(sweep(rounded([(-.045, -.06), (.045, -.06), (.032, .07), (-.032, .07)], .018, 3), P, normals=N), 'champagne')
+    for k in range(4):                                   # display band under the glass
+        x = np.linspace(s - 2.9 + k * 1.47, s - 1.53 + k * 1.47, 9)
+        P = np.stack([F(np.column_stack([x, np.full(9, z)]), d) for z, d in ((.70, .012), (.79, .012))], 1)
+        quad_screen(R, P, 12 + k % 4, (*c, 1.5), 'desk')
+    for h in F.holes[2:]:
         reveal(R, F, h, .3); backing(R, F, h, .3); rim(R, F, h, .05, .04)
         q = np.column_stack([np.linspace(h[:, 0].min() + .1, h[:, 0].max() - .1, 10), np.full(10, h[:, 1].max() - .06)])
         strip(R, F(q, -.27), .04, up=(0, 0, -1), lip=None)
@@ -548,7 +566,7 @@ def mess():
         for yy in (-17.352, -16.648):
             R.add(rbox(.006, .006, .62, .002, 1).move(x, yy, .18), 'darkmetal', lm=.3)
     R.wall(*offset(cnt, .06)[::3], closed=True)
-    coffee(R, .15, -16.92, .95)
+    coffee(R, .15, -16.95, .95)
     for x, a in ((-.45, 40), (-.62, 200)):
         mug(R, x, -17.1, .95, a)
     fruit(R, -1.25, -17.05, .95, rnd)
@@ -589,7 +607,9 @@ def coffee(R, x, y, z):
     add(rbox(.47, .36, .02, .008, 2, (0, .0, .585)), 'champagne')
     add(rbox(.36, .22, .02, .006, 2, (0, -.09, .035)), 'grate')
     for s in (-1, 1):
-        add(rbox(.028, .40, .56, .012, 3, (s * .232, .0, .03)), 'gold')
+        for yy in (-.17, .17):
+            add(rbox(.030, .05, .56, .012, 3, (s * .232, yy, .03)), 'gold')
+        add(rbox(.012, .30, .50, .005, 2, (s * .224, .0, .06)), 'blackglass')
         add(cyl(.018, .07, (s * .07, -.13, .352), .005, 16), 'champagne')
         add(tube([(s * .20, -.16, .42), (s * .20, -.20, .33), (s * .20, -.18, .20)], .007, 8, up=(1, 0, 0)), 'champagne')
     add(cyl(.045, .05, (0, -.13, .40), .01, 28), 'champagne')
@@ -661,16 +681,16 @@ def deck():
         P = np.column_stack([cx + dr * np.cos(t) * math.sin(a), cy + dr * np.cos(t) * math.cos(a), z0 + dz * np.sin(t)])
         c = A([cx, cy, z0 + 1])
         N = c - P; N /= np.linalg.norm(N, axis=1, keepdims=True)
-        R.add(sweep(rounded([(-.09, -.05), (.09, -.05), (.055, .10), (-.055, .10)], .02, 3), P, normals=N), 'champagne')
-        R.add(sweep(rounded([(-.02, .098), (.02, .098), (.02, .108), (-.02, .108)], .003, 1), P, normals=N), 'gold', lm=.4)
+        R.add(sweep(rounded([(-.15, -.06), (.15, -.06), (.10, .15), (-.10, .15)], .035, 4), P, normals=N), 'champagne')
+        R.add(sweep(rounded([(-.018, .148), (.018, .148), (.018, .158), (-.018, .158)], .003, 1), P, normals=N), 'gold', lm=.4)
     for t in (.30, .72, 1.35):
         rr, z = dr * math.cos(t), z0 + dz * math.sin(t)
         L = arc(cx, cy, rr, 0, 360, .12)[:-1]
         P = P3(L, z)
         N = A([cx, cy, z0 + 1]) - P; N /= np.linalg.norm(N, axis=1, keepdims=True)
-        R.add(sweep(rounded([(-.075, -.05), (.075, -.05), (.05, .09), (-.05, .09)], .02, 3), P, normals=N, closed=True), 'champagne')
+        R.add(sweep(rounded([(-.12, -.06), (.12, -.06), (.08, .13), (-.08, .13)], .03, 4), P, normals=N, closed=True), 'champagne')
         if t > 1:
-            R.add(sweep([(-.02, .088), (.02, .088), (.02, .10), (-.02, .10)], P, normals=N, closed=True), 'glowsoft', lm=.3)
+            R.add(sweep([(-.02, .128), (.02, .128), (.02, .14), (-.02, .14)], P, normals=N, closed=True), 'glowsoft', lm=.3)
     # entrance vestibule
     x1 = cx - r * math.cos(math.radians(13.2)) + .06
     hw = r * math.sin(math.radians(13.2))
@@ -696,15 +716,21 @@ def deck():
     floor(R, [(vx - .3, cy - hw), (x1 + .4, cy - hw), (x1 + .4, cy + hw), (vx - .3, cy + hw)], 'stone', -.001)
     for rr in (1.9, 3.6, 3.68):
         R.add(lathe([(rr, .0015), (rr + .014, .0015)], (cx, cy), step=.1).orient_to((cx, cy, 9)), 'gold', lm=.3)
-    sofa(R, arc(cx, cy, 1.05, 0, 180, .15), (1, 0), back=.74)
-    sofa(R, arc(cx, cy, 1.05, 180, 360, .15), (-1, 0), back=.74)
-    R.add(cyl(.98, .05, (cx, cy, .70), .015, 80), 'champagne')
-    v = vase(R, cx, cy, .74, .22, 'gold'); bush(R, cx, cy, v, rnd, 170, .75, .5, .09)
+    sofa(R, arc(cx, cy, .72, 0, 180, .12), (1, 0), back=.70)
+    sofa(R, arc(cx, cy, .72, 180, 360, .12), (-1, 0), back=.70)
+    R.add(cyl(.67, .05, (cx, cy, .66), .015, 80), 'champagne')
+    v = vase(R, cx, cy, .70, .20, 'steel'); bush(R, cx, cy, v, rnd, 170, .75, .5, .09)
     for a in (50, 130, 230, 310):
         x, y = cx + 4.3 * math.sin(math.radians(a)), cy + 4.3 * math.cos(math.radians(a))
         R.add(lathe(spline([(.26, 0), (.25, .05), (.17, .16), (.14, .5), (.20, .86), (.30, .96), (.30, 1.0), (0, 1.0)], .03), (x, y), step=.03).orient_out(), 'champagne', lm=1.2)
         R.add(lathe([(.18, .165), (.195, .165), (.195, .185), (.18, .185)], (x, y), step=.03), 'glow', lm=.3)
-        R.add(cyl(.05, .07, (x, y, 1.0), .01, 20), 'shade', lm=.4)
+        R.add(cyl(.11, .05, (x, y, 1.0), .015, 32), 'steel', lm=1.2)
+        R.add(cyl(.05, .02, (x, y, 1.05), .006, 24), 'shade', lm=.4)
+        for k in range(8):                               # vertical light slots
+            q = math.radians(45 * k)
+            d_ = A([math.sin(q), math.cos(q), 0])
+            P = np.stack([A([x, y, zz]) + d_ * rr for zz, rr in ((.30, .1475), (.50, .1405), (.70, .163))])
+            strip(R, P, .016, up=d_, lip=None)
         R.disc(x, y, .30)
     q = arc(cx, cy, r - .10, a0, a1, .5)
     R.wall(*q)
@@ -732,9 +758,9 @@ def engine():
     mk = lambda pr, mat, lm=1.0, b0=a0, b1=a1, st=.2: R.add(lathe(pr, (cx, cy), a0=b0, a1=b1, step=st, maxlen=4).orient_to((cx, cy, 4)), mat, lm=lm)
     # stepped drum wall
     mk(rounded([(r, 0), (r, 3.05), (r + .5, 3.05)], [0, .1, 0], 4, False), 'ivory')
-    mk([(r + .5, 3.05), (r + .5, 6.15)], 'steel')
-    mk(rounded([(r + .5, 6.15), (r - .2, 6.3), (r - .2, 6.9), (r - .9, 7.6), (r - 2.6, 8.7), (2.2, H)], [0, .1, .2, .3, .3, 0], 5, False), 'steel', 1, 0, 360)
-    mk([(r + .5, 3.05), (r + .5, 6.15)], 'steel', .8, 90 - ah, 90 + ah)
+    mk([(r + .5, 3.05), (r + .5, 6.15)], 'darkmetal')
+    mk(rounded([(r + .5, 6.15), (r - .2, 6.3), (r - .2, 6.9), (r - .9, 7.6), (r - 2.6, 8.7), (2.2, H)], [0, .1, .2, .3, .3, 0], 5, False), 'darkmetal', 1, 0, 360)
+    mk([(r + .5, 3.05), (r + .5, 6.15)], 'darkmetal', .8, 90 - ah, 90 + ah)
     mk([(r, 2.55), (r, 3.05), (r + .5, 3.05)], 'ivory', 1, 90 - ah, 90 + ah)
     for i in range(24):                                # structural ribs
         a = 15 * i + 7.5
@@ -770,7 +796,7 @@ def engine():
         th = np.radians(np.linspace(a - 5, a + 5, 6))
         P = np.stack([cx + np.outer(np.sin(th), [r + .47] * 2), cy + np.outer(np.cos(th), [r + .47] * 2), np.broadcast_to([4.5, 5.2], (6, 2))], 2)
         quad_screen(R, P, (i * 7) % 12, (cx, cy, 5))
-        for off, rad, mat in ((8, .045, 'glowamber'), (10.5, .07, 'champagne'), (13, .05, 'steel'), (-9, .06, 'darkmetal')):
+        for off, rad, mat in ((7.5, .045, 'glowamber'), (9.4, .07, 'champagne'), (11.2, .05, 'steel'), (13, .085, 'champagne'), (15, .04, 'gold'), (-7.4, .06, 'steel'), (-9.4, .09, 'champagne'), (-11.4, .045, 'glowamber'), (-13.2, .05, 'steel')):
             q = math.radians(a + off)
             L = rounded([(r + .38, 3.6), (r + .38, 5.9), (r - .55, 6.6), (r - .55, 6.9)], .2, 4, False)
             P = np.column_stack([cx + L[:, 0] * math.sin(q), cy + L[:, 0] * math.cos(q), L[:, 1]])
@@ -921,14 +947,15 @@ def airlock():
     port = ellipse(.40, .40, 0, 0, 40)
     Fh = lambda q, d: Fd(q, d - .10)
     R.add(plate(ellipse(1.60, 1.60, 0, 0, 64), [port], Fh, cell=.25).orient_to((xa, cy, cz)), 'steel', lm=1.3)
-    for rr, w, h, mat in ((1.40, .14, .05, 'champagne'), (1.02, .05, .03, 'champagne'), (.62, .10, .05, 'steel'), (.47, .10, .09, 'gold')):
+    for rr, w, h, mat in ((1.40, .14, .05, 'steel'), (1.02, .05, .03, 'darkmetal'), (.62, .10, .05, 'steel'), (.47, .10, .09, 'gold')):
         rim(R, Fh, ellipse(rr, rr, 0, 0, 56), w, h, mat, inset=w / 2)
     reveal(R, Fh, port, .20, 'champagne')
     for k in range(8):
         a = math.radians(45 * k + 22.5)
-        m = rbox(.17, .11, .62, .025, 3).move(0, 0, .78)
-        m2 = rbox(.24, .15, .20, .03, 3).move(0, 0, 1.28)
-        for mm, mt in ((m, 'gold'), (m2, 'champagne')):
+        tp = lambda z, w, d: ring_xy(0, 0, z, w, d, 28, 5)
+        m = loft([tp(.70, .075, .08), tp(.72, .085, .10), tp(1.18, .115, .12), tp(1.20, .11, .11)])
+        m2 = loft([tp(1.20, .15, .13), tp(1.22, .165, .15), tp(1.50, .185, .16), tp(1.52, .175, .15)])
+        for mm, mt in ((m, 'gold'), (m2, 'steel')):
             R.add(mm.rot('z', 90).rot('x', math.degrees(-a)).move(xb + .06, cy, cz), mt, lm=1.4)
     # control panels and status lights
     for s in (-1, 1):
@@ -1048,6 +1075,34 @@ def hangar():
                 wall_console(R, F, s, 2.0, ((i * 3) % 12, (i * 3 + 4) % 12), .78)
                 wall_screen(R, F, s, 2.1, 1.7, .8, (i * 7 + 1 + sd) % 12)
             lit_seam(R, F, s - 1.2, s + 1.2, .2, .05)
+    # upper gallery along the port wall
+    ga, gb, gx, gz = YB - 1.2, YA + 4.6, X0 + 1.75, 3.35
+    R.add(rbox(gx - X0 + .2, ga - gb, .16, .03, 3).move((X0 + gx) / 2 - .1, (ga + gb) / 2, gz - .16), 'steel')
+    R.add(rbox(.10, ga - gb + .02, .24, .03, 3).move(gx, (ga + gb) / 2, gz - .20), 'champagne')
+    strip(R, P3([(gx + .052, gb + .1), (gx + .052, (ga + gb) / 2), (gx + .052, ga - .1)], gz - .08), .045, up=(1, 0, 0), lip=None)
+    strip(R, P3([(gx - .5, gb + .2), (gx - .5, (ga + gb) / 2), (gx - .5, ga - .2)], gz - .162), .07, up=(0, 0, -1))
+    rail(R, P3([(gx, y) for y in np.linspace(ga, gb, 40)], gz), 1.0, 1.5)
+    for i in range(9):
+        y = ga - 1.0 - i * (ga - gb - 2) / 8
+        b = [(X0 + .02, y, gz - 1.15), (X0 + .35, y, gz - .55), (gx - .35, y, gz - .19)]
+        R.add(sweep(rounded([(-.06, -.07), (.06, -.07), (.06, .07), (-.06, .07)], .02, 2), spline(b, .1), up=(0, 1, 0)), 'champagne')
+        if i < 8:
+            Y = np.linspace(y - .45, y - 1.55, 5)
+            P = np.stack([np.column_stack([np.full(5, X0 + .06 + .02 * k), Y, np.full(5, gz + .95 + .55 * k)]) for k in (0, 1)], 1)
+            quad_screen(R, P, (i * 5 + 2) % 12, (cx, y, 4))
+    # deck fittings: joints, tie-downs, hatches
+    for x in np.arange(X0 + 3.5, X1 - 2, 3.0):
+        R.add(rbox(.022, YB - YA - 1.4, .003, .001, 1).move(x, (YA + YB) / 2, -.0012), 'rubber', lm=.3)
+    for y in np.arange(YB - 3, YA + 2, -3.0):
+        R.add(rbox(X1 - X0 - 1.2, .022, .003, .001, 1).move(cx, y, -.0012), 'rubber', lm=.3)
+        for x in np.arange(X0 + 3.5, X1 - 2, 3.0):
+            R.add(lathe([(.10, .001), (.13, .004), (.13, .0)], (x, y), step=.05).orient_to((x, y, 9)), 'steel', lm=1)
+            R.add(cyl(.10, .002, (x, y, .001), .0005, 20), 'darkmetal', lm=1)
+    for (x, y) in ((8.0, -53.6), (8.0, -66.6), (-4.4, -54.4)):
+        R.add(rbox(1.5, 2.1, .008, .003, 1).move(x, y, 0), 'champagne', lm=.8)
+        R.add(rbox(1.34, 1.94, .010, .002, 1).move(x, y, .001), 'grate', lm=.8)
+        for q in (-1, 1):
+            R.add(rbox(1.9, .10, .003, .001, 1).move(x, y + q * 1.25, 0), 'marking', lm=.4)
     rnd = random.Random(2)
     for (x, y, n) in ((X0 + 1.3, -51.2, 3), (X0 + 1.4, -66.5, 4), (X1 - 1.4, -65.6, 3), (X1 - 1.3, -58.0, 2)):
         for k in range(n):
@@ -1139,8 +1194,8 @@ def shuttle(R, x, y, z, yaw):
         nn_ *= np.sign((nn_ * (p - np.column_stack([p[:, 0], 0 * x, 0 * x + 1.5]))).sum(1))[:, None]
         return p + nn_ * (d + .012)
     hp_ = math.pi / 2
-    wind = rounded([(2.15, hp_ - .62), (3.35, hp_ - .86), (3.95, hp_ - .5), (4.05, hp_), (3.95, hp_ + .5), (3.35, hp_ + .86), (2.15, hp_ + .62), (2.0, hp_)],
-                   [.12, .25, .3, .3, .3, .25, .12, .3], 6)
+    wind = rounded([(1.95, hp_ - .66), (3.30, hp_ - .98), (4.10, hp_ - .62), (4.22, hp_), (4.10, hp_ + .62), (3.30, hp_ + .98), (1.95, hp_ + .66), (1.80, hp_)],
+                   [.10, .16, .16, .3, .16, .16, .10, .3], 5)
     sidew = rounded([(.85, hp_ - 1.02), (2.75, hp_ - 1.06), (2.0, hp_ - .74), (1.0, hp_ - .70)], [.10, .08, .12, .12], 5)
     for o in (wind, sidew, np.column_stack([sidew[:, 0], math.pi - sidew[:, 1]])[::-1]):
         g_ = plate(o, (), surf, cell=.09)
@@ -1149,6 +1204,24 @@ def shuttle(R, x, y, z, yaw):
         put(g_, 'blackglass')
         Pw, Nw = outline_on(surf, o, 0, .06)
         put(swp_n(rounded([(-.022, -.03), (.022, -.03), (.022, .012), (-.022, .012)], .006, 2), Pw, Nw), 'champagne', .5)
+    for tq in (-.34, .34):                           # canopy mullions
+        q = np.column_stack([np.linspace(1.90, 4.13, 24), hp_ + tq * np.linspace(.92, 1.0, 24)])
+        Pw, Nw = surf(q, 0), surf(q, 1e-2) - surf(q, 0)
+        put(sweep(rounded([(-.03, -.03), (.03, -.03), (.022, .022), (-.022, .022)], .006, 2), Pw, normals=Nw / np.linalg.norm(Nw, axis=1, keepdims=True)), 'champagne', .5)
+    for sd in (0, 1):                                # green flank panels, amber running lights
+        fl = (lambda o: A(o)) if sd == 0 else (lambda o: np.column_stack([A(o)[:, 0], math.pi - A(o)[:, 1]])[::-1])
+        for x0_, x1_ in ((-3.35, -1.30), (.80, 2.55)):
+            o = fl(rounded([(x0_, .16), (x1_, .16), (x1_ - .12, .60), (x0_ + .12, .60)], [.06, .06, .10, .10], 5))
+            g_ = plate(o, (), surf, cell=.09)
+            ct = g_.V.mean(0)
+            put(g_.orient_to(ct + (ct - A([ct[0], 0, 1.5])) * 9), 'hullgreen')
+            Pw, Nw = outline_on(surf, o, 0, .06)
+            put(swp_n(rounded([(-.014, -.02), (.014, -.02), (.014, .014), (-.014, .014)], .004, 2), Pw, Nw), 'gold', .5)
+            q = fl(np.column_stack([np.linspace(x0_ + .1, x1_ - .1, 16), np.full(16, .08)]))
+            put(tube(surf(q, .004), .020, 8), 'glowamber', .3)
+    for xq in (-2.75, -1.15, .62, 1.62):             # panel joints over the back
+        q = np.column_stack([np.full(40, xq), np.linspace(.95 if -1.2 < xq < .7 else .66, math.pi - .66, 40)])
+        put(tube(surf(q, -.010), .008, 6), 'rubber', .2)
     # gold waterline
     for sd in (0, n // 2):
         for off in (0,):
@@ -1215,13 +1288,19 @@ def shuttle(R, x, y, z, yaw):
             rings = [r_ for r_, (px, _) in zip(rings, pp) if px < dx0 - .25]
         put(loft(rings), 'pearl')
         rr = [np.column_stack([np.full(20, px), sd * 1.72 + .20 * k * np.cos(np.linspace(0, TAU, 20, endpoint=False)),
-                               1.12 + .13 * k * np.sin(np.linspace(0, TAU, 20, endpoint=False))]) for px, k in ((-3.58, 1.0), (-3.66, .9))]
+                               1.12 + .13 * k * np.sin(np.linspace(0, TAU, 20, endpoint=False))]) for px, k in ((-3.58, 1.0), (-3.70, .94))]
+        put(loft(rr), 'darkmetal', .8)
+        rr = [q_ * (1, .66, .66) + (-.02, sd * 1.72 * .34, 1.12 * .34) for q_ in rr]
         put(loft(rr), 'cyan', .4)
         for px in (-2.2, 2.2):
-            put(tube([(px, sd * .85, .95), (px + .1, sd * 1.0, .16)], .06, 12), 'champagne', .6)
-            put(rbox(.42, .26, .09, .03, 3, (px + .1, sd * 1.0, .06)), 'darkmetal', .8)
+            put(tube([(px, sd * .85, .95), (px + .1, sd * 1.0, .20)], .095, 16), 'steel', .8)
+            put(tube([(px - .45, sd * .85, .92), (px + .06, sd * 1.0, .34)], .045, 12), 'champagne', .6)
+            put(rbox(.62, .16, .12, .03, 3, (px + .1, sd * 1.0, .13)), 'darkmetal', .8)
             for w in (-1, 1):
-                put(tube([(px + .1 + w * .13, sd * 1.0 - .09, .10), (px + .1 + w * .13, sd * 1.0 + .09, .10)], .10, 18), 'rubber', .8)
+                for v_ in (-1, 1):
+                    yw = sd * 1.0 + v_ * .15
+                    put(tube([(px + .1 + w * .22, yw - .055, .17), (px + .1 + w * .22, yw + .055, .17)], .17, 28), 'rubber', .8)
+                    put(tube([(px + .1 + w * .22, yw - .062, .17), (px + .1 + w * .22, yw + .062, .17)], .085, 20), 'steel', .8)
     put(tube([(-4.32, -.35, 1.5), (-4.32, .35, 1.5)], .09, 14), 'cyan', .4)
     for sd in (-1, 1):
         put(rbox(.5, .03, .05, .01, 2, (3.95, sd * .93, 1.28)).rot('z', -28 * sd, (3.95, sd * .93, 0)), 'spot', .3)

@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing'
-import { loadTextures, material, shared, glowInReflection } from './materials.js'
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, BrightnessContrastEffect, SMAAEffect, SMAAPreset } from 'postprocessing'
+import { loadTextures, material, shared } from './materials.js'
 import { makeSky } from './sky.js'
 import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial } from './screens.js'
 import { FloorMirror } from './reflector.js'
@@ -20,7 +20,7 @@ renderer.info.autoReset = false
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(68, 1, 0.04, 400)
 camera.layers.enable(1)                       // layer 1: captain, kept out of mirrors
-const sky = makeSky()
+const sky = makeSky(renderer, touch ? 2048 : 4096)
 scene.add(sky.mesh)
 const mirror = new FloorMirror()
 const clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d } }
@@ -131,10 +131,10 @@ const pmrem = new THREE.PMREMGenerator(renderer)
 const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
 const cubeCam = new THREE.CubeCamera(0.05, 300, cubeRT)
 
-function capture(room, passes = 2) {
+function capture(room, passes = 3) {
   const vis = Object.values(rooms).map((r) => [r, r.group.visible])
   for (const [r] of vis) r.group.visible = r === room || (room.name === 'bridge' && r.name === 'corridor')
-  shared.uReflOn.value = 0; glowInReflection(true)
+  shared.uReflOn.value = 0
   const oldFront = special.frontMesh?.visible
   for (let i = 0; i < passes; i++) {
     cubeCam.position.copy(room.probe)
@@ -144,7 +144,7 @@ function capture(room, passes = 2) {
     room.rt?.dispose(); room.rt = rt
   }
   if (special.frontMesh) special.frontMesh.visible = oldFront
-  room.captured = true; glowInReflection(false)
+  room.captured = true
   shared.uReflOn.value = 1
   for (const [r, v] of vis) r.group.visible = v
 }
@@ -152,14 +152,15 @@ function capture(room, passes = 2) {
 // ----------------------------------------------------------------- image
 const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: touch ? 2 : 4 })
 composer.addPass(new RenderPass(scene, camera))
-const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.65, luminanceThreshold: 1.2, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
-const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })
-const grade = new HueSaturationEffect({ saturation: 0.02 })
-const bc = new BrightnessContrastEffect({ brightness: 0.012, contrast: 0.18 })
+const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.55, luminanceThreshold: 1.6, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
+const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
+const grade = new HueSaturationEffect({ saturation: 0.12 })
+const bc = new BrightnessContrastEffect({ brightness: 0, contrast: 0.36 })
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
 const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false }); grain.blendMode.opacity.value = 0.055
-composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig, grain))
-renderer.toneMappingExposure = 1.2
+composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig))
+composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain))
+renderer.toneMappingExposure = 0.7
 
 let dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.6), W = 0, H = 0
 if (Q.has('dpr')) dpr = +Q.get('dpr')
@@ -254,9 +255,7 @@ function tick(dt) {
 }
 function draw() {
   renderer.info.reset()
-  glowInReflection(true)
   mirror.render(renderer, scene, camera, player.z > 0.24 ? 0.32 : 0)
-  glowInReflection(false)
   composer.render()
 }
 
