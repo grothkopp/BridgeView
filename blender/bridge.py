@@ -16,7 +16,7 @@ def chair(room, x, y, z, yaw=0):
     add = lambda m, mat, lm=1.5: parts.append((m, mat, lm))
     # base plate, pedestal
     add(lathe(rounded([(0, 0), (.44, 0), (.44, .03), (.36, .045), (0, .045)], [0, .008, .012, .01, 0], 3, False), step=.05).orient_out(), 'darkmetal')
-    add(lathe(rounded([(.385, .03), (.43, .03), (.43, .052), (.385, .052)], .006, 2), step=.05), 'gold')
+    add(lathe(rounded([(.385, .03), (.43, .03), (.43, .052), (.385, .052)], .006, 2), step=.05), 'steel')
     add(loft([ring_xy(0, 0, .045, .19, .17, 36, 7), ring_xy(0, 0, .07, .19, .17, 36, 7),
               ring_xy(0, 0, .29, .245, .21, 36, 7), ring_xy(0, 0, .31, .245, .21, 36, 7)]), 'darkmetal')
     add(rbox(.5, .5, .05, .02, 3, (0, .02, .30)), 'champagne')
@@ -120,7 +120,7 @@ def console(room, a0, a1, side=False):
         room.add(m.orient_to(toward), mat, lm=lm)
     if side:
         band([(4.02, z), (4.02, z + .05)], 'champagne')
-        band(rounded([(4.02, z + .05), (4.05, z + .10), (4.0, z + .50), (4.0, z + .575)], [0, .03, .06, 0], 4, False), 'ivory')
+        band(rounded([(4.02, z + .05), (4.05, z + .10), (4.0, z + .50), (4.0, z + .575)], [0, .03, .06, 0], 4, False), 'steel')
         body = rounded([(4.0, z + .635), (3.93, z + .635), (3.93, z + .71), (4.06, z + .80)], [0, .02, .05, 0], 5, False)
         band(body, 'champagne', 1.2)
         gz = z + .605
@@ -214,7 +214,7 @@ def cap(room, a, r0=3.86, r1=4.95, w=5.0, h=1.23):
         body([(x - .10, .004), (x + .10, .004)], 0, 'gold', .4)
     t0, t1 = math.radians(a - w / 2), math.radians(a + w / 2)
     c = lambda t, r: (r * math.sin(t), r * math.cos(t))
-    room.wall(c(t0, r0), c(t1, r0), c(t1, r1 + .6))
+    room.wall(c(t0, r1 + .9), c(t0, r0), c(t1, r0), c(t1, r1 + .9))
 
 
 def build():
@@ -226,21 +226,21 @@ def build():
     edge_c, r1, r2 = 2.1, 5.85, 6.25          # aft step arcs
     R.floors = [('arc', edge_c, r1, r2, PZ)]
     flat = lambda r0, r1, col=None, a0=0, a1=360: lathe([(r0, z), (r1, z)], a0=a0, a1=a1, step=.1).orient_to((0, 0, 9))
-    P = plate(arc(0, 0, 1.42, 0, 360, .06)[:-1], cell=.2)
+    P = plate(arc(0, 0, 1.441, 0, 360, .06)[:-1], cell=.2)
     P.V[:, 2] = z
     R.add(P.orient_to((0, 0, 9)), 'marble')
     rings = [(1.45, 2.12, 12), (2.13, 2.78, 16), (3.10, 4.46, 24)]
     for r0, r1_, n in rings:
         for i in range(n):
             a = 360 / n * i + (7 if n == 16 else 0)
-            v = rnd.uniform(.80, 1.18)
+            v = rnd.uniform(.86, 1.12)
             R.add(flat(r0, r1_, a0=a, a1=a + 360 / n), 'stone', col=(v, v * rnd.uniform(.97, 1.02), v * rnd.uniform(.95, 1.03)))
             if r1_ < 3:
                 t = math.radians(a)
                 q = rbox(.007, r1_ - r0, .0016, .0003, 1).move(0, (r0 + r1_) / 2, z - .0004).rot('z', -a)
                 R.add(q, 'gold', lm=.3)
-    R.add(flat(2.80, 3.08), 'marble')
-    for a, b in ((1.42, 1.45), (2.12, 2.13), (2.78, 2.80), (3.08, 3.10)):
+    R.add(flat(2.79, 3.09), 'marble')
+    for a, b in ((1.441, 1.45), (2.12, 2.13), (2.78, 2.79), (3.09, 3.10)):
         R.add(flat(a, b), 'gold', lm=.6)
     # aft apron of the platform between the circle and the step edge
     ap = np.vstack([arc(0, edge_c, r1, 180 - 57, 180 + 57, .12), arc(0, 0, 4.46, 240, 120, .12)])
@@ -418,6 +418,8 @@ def build():
     t = vase(R, 5.42, yA - .5, z + 1.17, .15)
     bush(R, 5.42, yA - .5, t - .05, rnd, 130, .42, .34, .06)
     vase(R, 6.0, yA + .4, 2.86, .1, 'gold')
+    book_row(R, -5.99, yA + .62, 2.86, .42, rnd, axis=1)
+    vase(R, -6.0, yA - 1.05, 2.86, .1, 'gold')
     book_row(R, 5.99, yA - .75, 2.86, .5, rnd, axis=1)
 
     # starboard counter gets its own reading corner
@@ -628,9 +630,9 @@ def build():
     R.add(sweep(rounded([(-.022, -.03), (.022, -.03), (.022, .018), (-.022, .018)], .008, 3), P_, normals=N_), 'champagne', lm=.7)
     # outer light ring sweeping over the aft deck
     c = arc(0, .35, 5.42, 108, 252, .1)
-    strip(R, np.column_stack([c, CEIL(c[:, 1]) - .006]), .075, up=(0, 0, -1))
+    strip(R, np.column_stack([c, CEIL(c[:, 1]) - .018]), .075, up=(0, 0, -1))
     c = arc(0, .35, 6.6, 141, 219, .1)
-    strip(R, np.column_stack([c, CEIL(c[:, 1]) - .006]), .05, up=(0, 0, -1))
+    strip(R, np.column_stack([c, CEIL(c[:, 1]) - .022]), .05, up=(0, 0, -1))
     spots(R, [(x, -5.0) for x in (-4.2, 4.2)] + [(x, -6.0) for x in (-1.6, 0, 1.6)], lambda x, y: float(CEIL(y)))
 
     # ---------------------------------------------------------- aft floor
@@ -645,7 +647,8 @@ def build():
 
     # --------------------------------------------------------- collision
     pl = resample(half, .5)
-    L = [p for p in np.vstack([pl, (pl * (-1, 1))[::-1][1:]]) if p[1] < -2.6]
+    L = [p for p in np.vstack([pl, (pl * (-1, 1))[::-1][1:]])]
+    R.wall(*arc(0, 0, 5.0, -75, 75, .4))                # nobody leaves through the bow window
     for a, b in zip(L[:-1], L[1:]):
         m = (a + b) / 2
         if m[1] < -7.0 and 3.2 < abs(m[0]) < 5.1:
@@ -671,7 +674,7 @@ def rib(R, F, s, z0, z1, w=.09, d=.075):
     P = F(q, 0.0)
     N = (F(q, 1e-3) - P) / 1e-3
     R.add(sweep(rounded([(-w, -.02), (w, -.02), (w * .8, d), (-w * .8, d)], [0, 0, .03, .03], 4), P, normals=N), 'ivory')
-    strip(R, P + N * (d + .002), .035, up=N)
+    strip(R, P + N * (d + .002), .030, up=N, mat='glowsoft')
 
 
 def side_bay(R, F, s):

@@ -161,9 +161,36 @@ def planet_light():
     area((2.5, 11, 2.2), (0, 0, 1.6), (13, 5), (.16, .42, 1.0), 700)
     # faint starlight and planet shine for the dome, the hangar mouth and side windows
     area((14, -18, 9), (12, -22.4, 0), (9, 9), (.30, .50, 1.0), 420)
-    area((2, -76, 5), (2, -60, 1), (16, 6), (.25, .48, 1.0), 900)
+    area((2, -76, 5), (2, -60, 1), (16, 6), (.25, .48, 1.0), 380)
     area((-14, -19.6, 3), (-6, -19.6, 1), (8, 3), (.30, .52, 1.0), 120)
     area((-12, -10.9, 3), (-5, -10.9, 1), (4, 3), (.30, .52, 1.0), 90)
+
+
+def bridge_light():
+    """Warm pool of light on the captain's circle."""
+    l = bpy.data.lights.new('circle', 'SPOT')
+    l.color, l.energy, l.spot_size, l.spot_blend, l.shadow_soft_size = (1, .74, .47), 420, math.radians(62), .75, .25
+    o = bpy.data.objects.new('circle', l)
+    o.location = (0, 0, 3.42)
+    bpy.context.collection.objects.link(o)
+
+
+def door_lights(rooms):
+    """Each door belongs to one room; light its far side as if the neighbour were there."""
+    import mathutils
+    for room in rooms:
+        lo, hi = A(room.bounds)[:, :3].min(0), A(room.bounds)[:, 3:].max(0)
+        for d in getattr(room, 'doors', []):
+            n = A([d['dir'][1], d['dir'][0], 0]).astype(float)
+            c = A([d['x'], d['y'], 1.2])
+            if n @ (c - (lo + hi) / 2 * (1, 1, 0)) < 0:
+                n = -n
+            l = bpy.data.lights.new('door', 'AREA')
+            l.shape, l.size, l.size_y, l.color, l.energy = 'RECTANGLE', 1.4, 1.6, (1, .74, .48), 26
+            o = bpy.data.objects.new('door', l)
+            o.location = c + n * 1.5 + A([0, 0, .5])
+            o.rotation_euler = (mathutils.Vector(c) - o.location).to_track_quat('-Z', 'Y').to_euler()
+            bpy.context.collection.objects.link(o)
 
 
 CAMS = {
@@ -194,6 +221,8 @@ def main():
         pass
     w.node_tree.nodes['Background'].inputs[1].default_value = 0
     planet_light()
+    bridge_light()
+    door_lights(rooms)
     if hasattr(ship, 'lights'):
         ship.lights(names)
     pv = opt('--preview')

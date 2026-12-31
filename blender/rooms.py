@@ -143,7 +143,7 @@ def dress(R, F, H, ribs, hseams=(.95,), top=True, cove=0):
     for z in hseams:
         n = int(F.length / 1.2)
         for i in range(n):
-            a, b = F.length * i / n, F.length * (i + 1) / n
+            a, b = F.length * (i - .5) / n, F.length * (i + .5) / n      # from joint to joint
             if any(h[:, 0].min() - .25 < b and h[:, 0].max() + .25 > a and h[:, 1].min() - .1 < z < h[:, 1].max() + .1 for h in F.holes):
                 continue
             seam(R, F, [(a, z), (b, z)])
@@ -250,6 +250,9 @@ def corridor():
         reveal(R, F, h, .10, 'steel', 1.2)
         rim(R, F, h, .10, .075, 'steel', step=.04)
         rim(R, F, offset(h, .10), .028, .035, 'gold', step=.04)
+    # bulkhead that joins the first arch to the frame of the bridge door
+    Fb = lambda q, d: np.stack([CX + q[:, 0], np.full(len(q), Y0 + .012 - d), q[:, 1]], 1)
+    R.add(plate(offset(prof, .05), [arch(1.9, 2.62, .72, 0, .001)], Fb, cell=.2).orient_to((CX, -20, 1.4)), 'ivory')
     # ribs with light bands
     for i in range(n + 1):
         u = i * BAY
@@ -259,7 +262,7 @@ def corridor():
         q = np.column_stack([np.full(130, u), v])
         P = F(q, 0); N = (F(q, 1e-3) - P) / 1e-3
         R.add(sweep(rounded([(-.22, -.02), (.22, -.02), (.19, .055), (.13, .15), (-.13, .15), (-.19, .055)], [0, 0, .03, .04, .04, .03], 4), P, normals=N), 'ivory')
-        P2 = P + N * .152
+        P2 = P + N * .156
         strip(R, P2, .07, up=N)
         for sg in (-.215, .215):
             R.add(sweep(rounded([(-.012, -.01), (.012, -.01), (.012, .018), (-.012, .018)], .005, 2), P + A([0, sg, 0]), normals=N), 'champagne', lm=.6)
@@ -280,7 +283,7 @@ def corridor():
                 h = arch(.8, 1.3, .38, L - u, .75)
                 rim(R, Fp, h, .05, .04, glow=(-.075, .035))
                 t = Fp(A([[L - u, .82]]), .10)[0]
-                R.add(rbox(.24, .6, .04, .015, 3).move(t[0] - .0, t[1], .80), 'champagne', lm=1.2)
+                R.add(rbox(.22, .94, .045, .018, 3).move(t[0] - .0, t[1], .795), 'champagne', lm=1.2)
                 v0 = vase(R, t[0] + .02, t[1], .84, .075, rnd.choice(['steel', 'gold']))
                 bush(R, t[0] + .02, t[1], v0, rnd, 44, .32, .16, .045)
             elif i % 4 == 0:
@@ -611,6 +614,9 @@ def mess():
     v = vase(R, 1.5, -22.8, 0, .26, 'darkmetal'); bush(R, 1.5, -22.8, v, rnd, 190, 1.05, .6, .11); R.disc(1.5, -22.8, .35)
     s = F.at(-1.0, ya)
     wall_screen(R, F, F.at(.2, ya), 1.75, 1.3, .7, 9)
+    for x, c_ in ((-6.05, 2), (-3.95, 7)):               # galley displays beside the shelf
+        wall_screen(R, F, F.at(x, yb), 1.80, 1.35, .74, c_)
+    v = vase(R, -4.55, -16.15, 0, .24, 'darkmetal'); bush(R, -4.55, -16.15, v, rnd, 170, 1.05, .52, .11); R.disc(-4.55, -16.15, .33)
     # flowing ceiling: tray plus two swooping light bands
     tray = rounded([(xa + 1.2, ya + 1.2), (xb - 1.3, ya + 1.2), (xb - 1.3, yb - 2.0), (xa + 1.2, yb - 2.0)], 1.9, 18)
     coffer(R, plan, tray, H, .20)
@@ -627,7 +633,10 @@ def mess():
 
 
 def coffee(R, x, y, z):
-    add = lambda m, mat, lm=1.6: R.add(m.move(x, y, z), mat, lm=lm)
+    k = 1.32                                             # the pride of the mess: a full-size machine
+    def add(m, mat, lm=1.6):
+        m = m.copy(); m.V = m.V * k; m.UV = m.UV * k
+        R.add(m.move(x, y, z), mat, lm=lm)
     add(rbox(.46, .42, .035, .012, 3), 'champagne')
     add(rbox(.44, .20, .56, .03, 4, (0, .10, .03)), 'blackglass')
     add(rbox(.46, .40, .17, .03, 4, (0, 0, .42)), 'blackglass')
@@ -645,8 +654,8 @@ def coffee(R, x, y, z):
     add(lathe([(.105, .60), (.12, .60), (.13, .76), (.115, .76)], step=.03).orient_out(), 'blackglass')
     add(cyl(.112, .07, (0, 0, .605), .01, 32), 'gloss', 1)
     add(cyl(.135, .018, (0, 0, .76), .006, 36), 'gold')
-    X = np.linspace(-.16, .16, 5)
-    P = np.stack([np.column_stack([X + x, np.full(5, -.2055 + y), np.full(5, zz + z)]) for zz in (.445, .57)], 1)
+    X = np.linspace(-.16, .16, 5) * k
+    P = np.stack([np.column_stack([X + x, np.full(5, -.2055 * k + y), np.full(5, zz * k + z)]) for zz in (.445, .57)], 1)
     quad_screen(R, P, 5, (x, y - 2, z + .5))
 
 
@@ -737,7 +746,7 @@ def deck():
     m = plate(rounded([(-hw - .05, 0), (hw + .05, 0), (hw + .05, 2.6), (-hw - .05, 2.6)], 0), [end], cell=.2, fmap=lambda q, d: np.stack([np.full(len(q), vx + d), cy + q[:, 0], q[:, 1]], 1))
     R.add(m.orient_to((cx, cy, 1.2)), 'ivory')
     Fe = lambda q, d: np.stack([np.full(len(q), vx + d), cy + q[:, 0], q[:, 1]], 1)
-    rim(R, Fe, end, .10, .06); reveal(R, Fe, end, .16)
+    rim(R, Fe, end, .10, .06); reveal(R, Fe, offset(end, -.010), .44)   # reaches past the door leaf
     # floor, inlays, centre bench and sculpted pedestals
     floor(R, arc(cx, cy, r + .02, 0, 360, .3)[:-1], 'stone')
     floor(R, [(vx - .3, cy - hw), (x1 + .4, cy - hw), (x1 + .4, cy + hw), (vx - .3, cy + hw)], 'stone', -.001)
@@ -772,7 +781,8 @@ def deck():
         ys = np.linspace(a, b, max(2, int((b - a) / .9)))
         R.add(grid(np.stack([np.column_stack([q[:, 0], np.full(len(q), y), q[:, 1]]) for y in ys], 0)).orient_to(out), 'pearl', lm=.25)
     for y in np.arange(-56, -5, 3.0):
-        P = np.column_stack([pr[:, 0] + .004, np.full(len(pr), y), pr[:, 1] + .004])
+        q = up if abs(y - cy) < 1.1 else pr              # not across the entrance
+        P = np.column_stack([q[:, 0] + .004, np.full(len(q), y), q[:, 1] + .004])
         R.add(sweep([(-.02, -.01), (.02, -.01), (.02, .012), (-.02, .012)], P, up=(1, 0, .4)), 'rubber', lm=.1)
         if abs(y + 1.5 - cy) > 2.5:
             for zz, w_ in ((1.74, .30), (.4, .20)):
@@ -804,7 +814,7 @@ def engine():
     # stepped drum wall
     mk(rounded([(r, 0), (r, 3.05), (r + .5, 3.05)], [0, .1, 0], 4, False), 'ivory')
     mk([(r + .5, 3.05), (r + .5, 6.15)], 'darkmetal')
-    mk(rounded([(r + .5, 6.15), (r - .2, 6.3), (r - .2, 6.9), (r - .9, 7.6), (r - 2.6, 8.7), (2.2, H)], [0, .1, .2, .3, .3, 0], 5, False), 'steel', 1, 0, 360)
+    mk(rounded([(r + .5, 6.15), (r - .2, 6.3), (r - .2, 6.9), (r - .9, 7.6), (r - 2.6, 8.7), (2.2, H)], [0, .1, .2, .3, .3, 0], 5, False), 'darkmetal', 1, 0, 360)
     mk([(r + .5, 3.05), (r + .5, 6.15)], 'darkmetal', .8, 90 - ah, 90 + ah)
     mk([(r, 2.55), (r, 3.05), (r + .5, 3.05)], 'ivory', 1, 90 - ah, 90 + ah)
     for i in range(24):                                # structural ribs
@@ -841,7 +851,7 @@ def engine():
     R.add(lathe(rounded([(r - 1.09, z2 - .16), (r - 1.01, z2 - .16), (r - 1.01, z2 + .05), (r - 1.09, z2 + .05)], .01, 2), (cx, cy), step=.15, maxlen=4), 'champagne')
     e = arc(cx, cy, r - 1.095, 0, 360, .15)[:-1]
     N = np.column_stack([-(e - (cx, cy)) / (r - 1.095), np.zeros(len(e))])
-    R.add(sweep([(-.025, -.01), (.025, -.01), (.025, .012), (-.025, .012)], P3(e, z2 - .055), normals=N, closed=True), 'glow', lm=.25)
+    R.add(sweep([(-.025, -.01), (.025, -.01), (.025, .012), (-.025, .012)], P3(e, z2 - .055), normals=N, closed=True), 'glowsoft', lm=.25)
     rail(R, P3(arc(cx, cy, r - 1.02, 0, 360, .25)[:-1], z2), .9, 1.5, closed=True)
     # gallery wall panels and amber conduits
     for i in range(12):
@@ -857,7 +867,7 @@ def engine():
     # the core
     cz = [(1.05, 3.15), (3.45, 5.75), (6.05, 8.2)]
     base = rounded([(3.0, 0), (3.0, .16), (2.55, .20), (2.45, .62), (1.95, .82), (1.75, 1.05), (1.25, 1.05)], [0, .03, .05, .08, .08, .05, 0], 4, False)
-    R.add(lathe(base, (cx, cy), step=.12, maxlen=3).orient_to((cx, cy + 50, 30)), 'champagne', lm=1.2)
+    R.add(lathe(base, (cx, cy), step=.12, maxlen=3).orient_to((cx, cy + 50, 30)), 'steel', lm=1.2)
     for zz, rr in ((.10, 3.006), (.40, 2.505)):
         e = arc(cx, cy, rr, 0, 360, .12)[:-1]
         N = np.column_stack([(e - (cx, cy)) / rr, np.zeros(len(e))])
@@ -874,7 +884,7 @@ def engine():
             R.add(lathe(rounded([(1.03, zz - .015), (1.10, zz - .015), (1.10, zz + .015), (1.03, zz + .015)], .005, 1), (cx, cy), step=.1).orient_out(), 'champagne', lm=.4)
         for k in range(8):
             a = math.radians(45 * k)
-            R.add(rbox(.16, .14, z1 - z0 + .1, .03, 3).move(0, 1.24, z0 - .05).rot('z', math.degrees(-a)).move(cx, cy), 'champagne')
+            R.add(rbox(.16, .14, z1 - z0 + .1, .03, 3).move(0, 1.24, z0 - .05).rot('z', math.degrees(-a)).move(cx, cy), 'steel')
     for zz, h in ((3.15, .30), (5.75, .30)):
         ring = rounded([(1.0, zz), (1.42, zz), (1.55, zz + .05), (1.55, zz + h - .05), (1.42, zz + h), (1.0, zz + h)], [0, .03, .04, .04, .03, 0], 3)
         R.add(lathe(ring, (cx, cy), step=.12).orient_out(), 'champagne', lm=1)
@@ -928,8 +938,14 @@ def engine():
     xm = cx + r * math.cos(math.radians(ah)) - .02
     Fm = lambda q, d: np.stack([np.full(len(q), xm - d), cy + q[:, 0], q[:, 1]], 1)
     mouth = rounded([(-hw, 0), (hw, 0), (hw, 2.55), (-hw, 2.55)], [0, 0, .6, .6], 10)
-    m = plate([(-hw - .04, 0), (hw + .04, 0), (hw + .04, 3.08), (-hw - .04, 3.08)], [mouth], Fm, cell=.2)
+    m = plate([(-hw - .01, 0), (hw + .01, 0), (hw + .01, 2.56), (-hw - .01, 2.56)], [mouth], Fm, cell=.2)
     R.add(m.orient_to((cx, cy, 1.5)), 'ivory')
+    e = np.linspace(-hw, hw, 15)                          # soffit up to the round wall above the portal
+    R.add(grid(np.stack([np.column_stack([np.full(15, xm), cy + e, np.full(15, 2.555)]),
+                         np.column_stack([cx + np.sqrt(r * r - e * e) + .01, cy + e, np.full(15, 2.555)])], 1)).orient_to((cx, cy, -9)), 'ivory', lm=.5)
+    portal = resample(rounded([(-hw - .02, .02), (-hw - .02, 2.58), (hw + .02, 2.58), (hw + .02, .02)], [0, .62, .62, 0], 12, False), .08)
+    P = Fm(portal, .0); N = np.tile(A([-1., 0, 0]), (len(P), 1))
+    R.add(sweep(rounded([(-.075, -.05), (.075, -.05), (.06, .07), (-.06, .07)], [0, 0, .025, .025], 3), P, normals=N), 'champagne', lm=.8)
     floor(R, [(cx + r * .97, cy - hw), (x1 + .3, cy - hw), (x1 + .3, cy + hw), (cx + r * .97, cy + hw)], 'deck', -.001)
     R.wall(*arc(cx, cy, r - .34, 90 + ah + 1, 450 - ah - 1, .7))
     R.disc(cx, cy, 4.08)
@@ -954,7 +970,7 @@ def vestibule(R, xa, xb, cy, hw, h, fit=.6):
     Fe = lambda q, d: np.stack([np.full(len(q), xb + sg * d), cy + q[:, 0], q[:, 1]], 1)
     m = plate([(-hw - .05, 0), (hw + .05, 0), (hw + .05, h + .05), (-hw - .05, h + .05)], [end], Fe, cell=.2)
     R.add(m.orient_to((xa, cy, 1.2)), 'ivory')
-    rim(R, Fe, end, .10, .06); reveal(R, Fe, end, .16)
+    rim(R, Fe, end, .10, .06); reveal(R, Fe, offset(end, -.010), .44)   # reaches past the door leaf
     for s in (-1, 1):
         R.wall((xa, cy + s * (hw - .02)), (xb, cy + s * (hw - .02)))
         R.wall((xb, cy + s * .75), (xb, cy + s * hw))
@@ -990,7 +1006,7 @@ def airlock():
     end = arch(1.5, 2.12, .5, 0, 0)
     Fe = lambda q, d: np.stack([np.full(len(q), xa + d), cy + q[:, 0], q[:, 1]], 1)
     R.add(plate(disc, [end], Fe, cell=.2).orient_to((xb, cy, 1.4)), 'steel')
-    rim(R, Fe, end, .10, .06); reveal(R, Fe, end, .16)
+    rim(R, Fe, end, .10, .06); reveal(R, Fe, offset(end, -.010), .44)   # reaches past the door leaf
     # outer hatch: round door with radial bolts and porthole
     Fd = lambda q, d: np.stack([np.full(len(q), xb - d), cy + q[:, 0], cz + q[:, 1]], 1)
     big = ellipse(1.62, 1.62, 0, 0, 64)
@@ -1278,18 +1294,21 @@ def shuttle(R, x, y, z, yaw):
         hz = rad(ha) * np.sin(ha)
         th_ = lambda h: float(np.interp((h - .42) / (.58 if h > .42 else .42), hz, ha))      # flank height (0 keel, 1 roof) to section angle
         for x0_, x1_, h0, h1, hl in ((-3.45, -1.30, .20, .60, .68), (.75, 4.05, .17, .38, .30)):
-            e_ = [(x0_, th_(h0)), (x1_ - .25, th_(h0)), (x1_, th_(h1)), (x0_ + .28, th_(h1))]
-            o = fl(resample(A(e_), .05, True))
+            e_ = resample(rounded([(x0_, h0), (x1_ - .25, h0), (x1_, h1), (x0_ + .28, h1)], .035, 4), .04, True)
+            o = fl(np.column_stack([e_[:, 0], [th_(h) for h in e_[:, 1]]]))      # straight in height, not in angle
             g_ = plate(o, (), surf, cell=.09)
             ct = g_.V.mean(0)
             put(g_.orient_to(ct + (ct - A([ct[0], 0, 1.5])) * 9), 'hullgreen')
-            Pw, Nw = outline_on(surf, o, 0, .06)
-            put(swp_n(rounded([(-.014, -.02), (.014, -.02), (.014, .014), (-.014, .014)], .004, 2), Pw, Nw), 'gold', .5)
+            Pw, Nw = outline_on(surf, o, .004, .03)
+            put(swp_n(rounded([(-.014, -.03), (.014, -.03), (.014, .016), (-.014, .016)], .004, 2), Pw, Nw), 'gold', .5)
             q = fl(np.column_stack([np.linspace(x0_ + .35, x1_ - .45, 16), np.full(16, th_(hl))]))
             put(tube(surf(q, .004), .020, 8), 'glowamber', .3)
     for xq in (-2.75, -1.15, .62, 1.62):             # panel joints over the back
         q = np.column_stack([np.full(40, xq), np.linspace(.95 if -1.2 < xq < .7 else .62, math.pi - .62, 40)])
         put(tube(surf(q, -.010), .008, 6), 'rubber', .2)
+    i_ = int(np.argmin(abs(xs + 3.9)))                # trim where the green tail begins
+    q = np.vstack([P[i_], P[i_][:1]])
+    put(tube(resample(q, .05), .016, 8), 'gold', .5)
     # gold waterline
     for sd in (0, n // 2):
         for off in (0,):

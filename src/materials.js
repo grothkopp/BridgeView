@@ -27,15 +27,15 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.72, 0.665, 0.605], m: 0.60, r: 0.33 },
+  ivory: { c: [0.72, 0.665, 0.605], m: 0.28, r: 0.42 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
-  champagne: { c: [0.58, 0.565, 0.54], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.10 },
-  steel: { c: [0.47, 0.49, 0.51], m: 1, r: 0.31, rm: T.brR, nm: T.brN, ns: 0.12 },
+  champagne: { c: [0.55, 0.535, 0.51], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
+  steel: { c: [0.42, 0.44, 0.47], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
   bronze: { c: [0.27, 0.225, 0.185], m: 1, r: 0.30, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
-  stone: { c: [0.50, 0.49, 0.485], m: 0, r: 0.17, map: T.stone, rm: T.stoneR, planar: 1 },
-  deck: { c: [0.49, 0.48, 0.47], m: 0, r: 0.19, map: T.deck, rm: T.deckR, planar: 1 },
+  stone: { c: [0.33, 0.33, 0.345], m: 0, r: 0.12, map: T.stone, rm: T.stoneR, planar: 1 },
+  deck: { c: [0.36, 0.36, 0.37], m: 0, r: 0.14, map: T.deck, rm: T.deckR, planar: 1 },
   marble: { c: [0.88, 0.77, 0.65], m: 0, r: 0.22, map: T.marble, rm: T.stoneR, planar: 1 },
   grate: { c: [0.17, 0.175, 0.18], m: 1, r: 0.46, rm: T.brR, nm: T.brN, ns: 0.6 },
   leather: { c: [0.66, 0.585, 0.47], m: 0, r: 0.40, nm: T.leN, ns: 0.10 },
@@ -43,7 +43,7 @@ const table = () => ({
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
-  counter: { c: [0.045, 0.042, 0.042], m: 0, r: 0.10 },
+  counter: { c: [0.022, 0.020, 0.021], m: 0, r: 0.08, env: 0.4 },
   wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
   tint: { e: [0, 0, 0], s: 1 },
   rubber: { c: [0.03, 0.03, 0.03], m: 0, r: 0.7 },
@@ -52,10 +52,10 @@ const table = () => ({
   paint: { c: [0.8, 0.8, 0.8], m: 0, r: 0.55, vc: 1 },
   gloss: { c: [0.8, 0.8, 0.8], m: 0, r: 0.16, vc: 1 },
   hullgreen: { c: [0.035, 0.135, 0.085], m: 0, r: 0.18, coat: 0.6 },
-  leaf: { c: [0.22, 0.52, 0.08], m: 0, r: 0.42, ds: 1, e: [0.012, 0.034, 0.004] },
+  leaf: { c: [0.34, 0.80, 0.13], m: 0, r: 0.42, ds: 1, e: [0.020, 0.056, 0.007] },
   marking: { c: [0.62, 0.45, 0.20], m: 0, r: 0.4 },
   glow: { e: [1, 0.755, 0.47], s: 9, strip: 1 },
-  glowsoft: { e: [1, 0.76, 0.50], s: 4, strip: 1 },
+  glowsoft: { e: [1, 0.72, 0.42], s: 2.4, strip: 1 },
   spot: { e: [1, 0.74, 0.45], s: 26 },
   shade: { e: [1, 0.62, 0.28], s: 4 },
   cyan: { e: [0.08, 0.85, 0.80], s: 2.6 },
@@ -159,14 +159,29 @@ export function patch(mat, room, { planar = false, before } = {}) {
 const stripLook = (m) => {
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvX = uv.y;')
+      // same spot on screen, slightly nearer: far strips no longer fight with their frames
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4( mvPosition.xyz * .9985, 1. );')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX;')
       .replace('#include <color_fragment>', `
         float x = abs( vX ), w = fwidth( vX );
         float core = exp( - pow( x / .62, 4. ) );
         vec3 prof = mix( vec3( .64, .275, .05 ), vec3( 1.45, 1.43, 1.32 ), core );
-        diffuseColor.rgb *= mix( prof, vec3( 1.05, .92, .82 ), smoothstep( .7, 2.5, w ) );`)
+        diffuseColor.rgb *= mix( prof, vec3( 1.05, .92, .82 ), smoothstep( .7, 2.5, w ) );
+        diffuseColor.rgb *= mix( 1., .4, smoothstep( .8, 3., w ) );       // thinner than a pixel: calm it down`)
   }
 }
+
+// Walkway grating: punched slots with a lit edge, fading to their average in the distance.
+const grateLook = (s) => {
+  s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    vec2 gp = vWPos.xz * vec2( 26., 13. ); gp.y += .5 * mod( floor( gp.x ), 2. );
+    vec2 gq = abs( fract( gp ) - .5 ); vec2 gw = fwidth( vWPos.xz * vec2( 26., 13. ) );
+    float gd = max( gq.x - .27, gq.y - .36 ), ga = max( gw.x, gw.y );
+    float slot = 1. - smoothstep( - ga * .7, ga * .7, gd );
+    slot = mix( slot, .39, smoothstep( .35, .9, ga ) );
+    diffuseColor.rgb *= mix( 2.3, .10, slot );`)
+}
+grateLook.key = 'grate'
 
 const cache = new Map()
 let defs
@@ -184,7 +199,7 @@ export function material(name, room, lightMap) {
   } else {
     const o = {
       color: new THREE.Color().setRGB(...d.c), metalness: d.m, roughness: d.r, vertexColors: true,
-      side: THREE.DoubleSide, lightMap: lightMap ?? null, envMapIntensity: 1,
+      side: THREE.DoubleSide, lightMap: lightMap ?? null, envMapIntensity: d.env ?? 1,
     }
     if (d.map) o.map = d.map
     if (d.rm) o.roughnessMap = d.rm
@@ -192,7 +207,7 @@ export function material(name, room, lightMap) {
     if (d.e) o.emissive = new THREE.Color().setRGB(...d.e)
     if (d.coat) { o.clearcoat = d.coat; o.clearcoatRoughness = 0.16; m = new THREE.MeshPhysicalMaterial(o) }
     else m = new THREE.MeshStandardMaterial(o)
-    patch(m, room, { planar: !!d.planar })
+    patch(m, room, { planar: !!d.planar, before: name === 'grate' ? grateLook : undefined })
     room.lit.push(m)
   }
   m.name = name

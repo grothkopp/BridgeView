@@ -30,7 +30,7 @@ MATS = {
     'hullgreen': ((.022, .070, .045), 0, .22, None, 0),
     'leaf':      ((.075, .20, .035), 0, .45, None, 0),
     'glow':      ((1, .8, .6), 0, 1, WARM, 9.0),
-    'glowsoft':  ((1, .8, .6), 0, 1, WARM, 3.2),
+    'glowsoft':  ((1, .8, .6), 0, 1, WARM, 2.6),
     'spot':      ((1, .9, .8), 0, 1, (1.0, .74, .45), 26.0),
     'shade':     ((1, .8, .6), 0, 1, (1.0, .62, .28), 4.0),
     'cyan':      ((.2, .9, .9), 0, 1, CYAN, 12.0),
@@ -233,12 +233,12 @@ def pillow(outline, t=.08, puff=.03, edge=.03, rings=6, seg=.03):
 
 def book_row(room, x, y, z, length, rnd, axis=0, depth=.17, col=None):
     """Upright books along an axis (0: x, 1: y)."""
-    pal = [(.10, .055, .04), (.05, .07, .06), (.28, .17, .10), (.45, .36, .26), (.17, .05, .04),
-           (.06, .06, .08), (.50, .40, .22), (.12, .10, .09), (.33, .29, .24)]
+    pal = [(.26, .035, .030), (.035, .11, .075), (.42, .20, .07), (.72, .60, .42), (.34, .07, .035),
+           (.030, .055, .16), (.62, .42, .12), (.16, .09, .05), (.60, .52, .42), (.05, .14, .17)]
     p = 0
     while p < length:
         w = rnd.uniform(.022, .045)
-        h = rnd.uniform(.19, .27)
+        h = rnd.uniform(.17, .285)
         b = rbox(w * .96, depth * rnd.uniform(.85, 1), h, .005, 2)
         if rnd.random() < .12:
             b = b.rot('y', rnd.uniform(3, 8))
@@ -252,7 +252,7 @@ def book_row(room, x, y, z, length, rnd, axis=0, depth=.17, col=None):
 def book_stack(room, x, y, z, rnd, n=3):
     for i in range(n):
         h = rnd.uniform(.03, .05)
-        c = rnd.choice([(.12, .07, .05), (.42, .34, .25), (.08, .08, .07)])
+        c = rnd.choice([(.30, .045, .035), (.62, .50, .34), (.035, .10, .08), (.04, .06, .17), (.50, .28, .08)])
         a = rnd.uniform(-12, 12)
         room.add(rbox(.2, .28, h, .006, 2).rot('z', a).move(x, y, z), 'paint', lm=1.8, col=c)
         room.add(rbox(.185, .272, h * .74, .003, 1).rot('z', a).move(x + .01, y, z + h * .13), 'paint', lm=1,

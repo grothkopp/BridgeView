@@ -37,7 +37,7 @@ const PAINT = /* glsl */`
       g *= .75 + .5 * fb( q * 90., 5, .6 );
       g *= clamp( 1. - dot( vec2( hx - h, hy - h ) / e, uL ) * .16, .35, 1.9 );
       float dep = clamp( ( sea - h ) / .055, 0., 1. );
-      vec3 w = mix( vec3( .010, .085, .105 ), vec3( .0022, .0145, .050 ), pow( dep, .45 ) );
+      vec3 w = mix( vec3( .008, .100, .150 ), vec3( .0016, .0210, .090 ), pow( dep, .45 ) );
       w *= .85 + .3 * fb( q * 7. + 9., 6, .55 );
       gl_FragColor = vec4( sqrt( mix( w, g, land ) ), 1. - land );
     } else {
@@ -212,9 +212,9 @@ export function makeSky(renderer, size = 4096) {
           float nl = dot( n, uSun ), day = smoothstep( -.06, .35, nl );
           float mu = max( dot( n, - d ), 0. );
           float ga = acos( clamp( dot( d, uGlint ), -1., 1. ) );
-          float gl = exp( - ga * ga / .0070 ) + .38 * exp( - ga * ga / .040 );
+          float gl = exp( - ga * ga / .0042 ) + .13 * exp( - ga * ga / .030 );
           vec3 s = land * day * ( 1. - .62 * cd.b * ( 1. - cl ) ) * 1.7;
-          s += vec3( 1., .60, .24 ) * gl * ( .10 + .90 * water ) * 1.15 * ( 1. - .5 * cd.b );
+          s += vec3( 1., .62, .27 ) * gl * ( .05 + .95 * water ) * 1.0 * ( 1. - .5 * cd.b );
           vec3 cc = mix( vec3( .46, .60, .90 ), vec3( 1., .96, .90 ), smoothstep( .15, .8, cd.g ) ) * ( .30 + 1.05 * cd.g );
           cc = cc * ( .35 + .65 * day ) * .95 + vec3( 1., .58, .24 ) * gl * ( .25 + 1.1 * cd.g );
           s = mix( s, cc, smoothstep( .02, .85, cl ) * .95 );
