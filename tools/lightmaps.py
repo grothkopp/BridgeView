@@ -62,9 +62,13 @@ for f in sorted(os.listdir(src)):
         subprocess.run(['blender', '-b', '--factory-startup', '-noaudio', '-P', DENOISE, '--', t + '/a.npy', t + '/b.npy'],
                        check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         rgb = np.maximum(np.load(t + '/b.npy'), 0)
+        np.save(t + '/a.npy', rgb)                       # once more: the first pass leaves grain in places
+        subprocess.run(['blender', '-b', '--factory-startup', '-noaudio', '-P', DENOISE, '--', t + '/a.npy', t + '/b.npy'],
+                       check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        rgb = np.maximum(np.load(t + '/b.npy'), 0)
     # what the denoiser mistook for texture: small steps blur away, real edges stay
-    for step in (1, 2, 4, 1):
-        l0 = np.log(rgb @ LUM + .01)
+    for step in (1, 2, 4, 2, 1):
+        l0 = nd.gaussian_filter(np.log(rgb @ LUM + .02), .9)
         acc, ws = rgb.copy(), np.ones(l0.shape, 'f4')
         for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
             for sg in (-1, 1):
@@ -81,8 +85,12 @@ for f in sorted(os.listdir(src)):
     gain = np.clip(np.array([.87, .765, .67]) * mean[1] / .765 / mean, .78, 1.45)
     rgb *= gain * (mean @ LUM) / ((mean * gain) @ LUM)
     print(name, 'white balance', gain.round(2))
-    q = srgb(np.clip(rgb / RANGE, 0, 1))
-    im = (q * 255 + np.random.default_rng(0).random(q.shape[:2])[..., None]).clip(0, 255).astype('u1')[::-1]
-    p = os.path.join(out, name + '.webp')
-    Image.fromarray(im).save(p, quality=92, method=4)
+    rgb = np.clip(rgb / RANGE, 0, 1)
+    n = rgb.shape[0] // 2
+    small = rgb.reshape(n, 2, n, 2, 3).mean((1, 3))      # for phones: a quarter of the memory
+    for lin, suffix, ql in ((small, '_s', 95), (rgb, '', 96)):
+        q = srgb(lin)
+        im = (q * 255 + np.random.default_rng(0).random(q.shape[:2])[..., None]).clip(0, 255).astype('u1')[::-1]
+        p = os.path.join(out, name + suffix + '.webp')
+        Image.fromarray(im).save(p, quality=ql, method=4)
     print(name, a.shape, os.path.getsize(p) // 1024, 'KB', 'fill %.2f' % m.mean())

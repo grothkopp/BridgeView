@@ -27,23 +27,25 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.70, 0.645, 0.585], m: 0.42, r: 0.38 },
+  ivory: { c: [0.72, 0.665, 0.605], m: 0.60, r: 0.33 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
   champagne: { c: [0.58, 0.565, 0.54], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.10 },
   steel: { c: [0.47, 0.49, 0.51], m: 1, r: 0.31, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
+  bronze: { c: [0.27, 0.225, 0.185], m: 1, r: 0.30, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
-  stone: { c: [0.33, 0.315, 0.305], m: 0, r: 0.17, map: T.stone, rm: T.stoneR, planar: 1 },
-  deck: { c: [0.32, 0.305, 0.29], m: 0, r: 0.19, map: T.deck, rm: T.deckR, planar: 1 },
+  stone: { c: [0.50, 0.49, 0.485], m: 0, r: 0.17, map: T.stone, rm: T.stoneR, planar: 1 },
+  deck: { c: [0.49, 0.48, 0.47], m: 0, r: 0.19, map: T.deck, rm: T.deckR, planar: 1 },
   marble: { c: [0.88, 0.77, 0.65], m: 0, r: 0.22, map: T.marble, rm: T.stoneR, planar: 1 },
   grate: { c: [0.17, 0.175, 0.18], m: 1, r: 0.46, rm: T.brR, nm: T.brN, ns: 0.6 },
   leather: { c: [0.66, 0.585, 0.47], m: 0, r: 0.40, nm: T.leN, ns: 0.10 },
   leatherdark: { c: [0.035, 0.032, 0.03], m: 0, r: 0.38, nm: T.leN, ns: 0.12 },
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
-  carpet: { c: [0.10, 0.125, 0.10], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
+  carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
   counter: { c: [0.045, 0.042, 0.042], m: 0, r: 0.10 },
   wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
+  tint: { e: [0, 0, 0], s: 1 },
   rubber: { c: [0.03, 0.03, 0.03], m: 0, r: 0.7 },
   boot: { c: [1, 1, 1], m: 0, r: 0.22, vc: 1 },
   skin: { c: [0.88, 1.0, 1.3], m: 0, r: 0.5, vc: 1 },
@@ -52,7 +54,7 @@ const table = () => ({
   hullgreen: { c: [0.035, 0.135, 0.085], m: 0, r: 0.18, coat: 0.6 },
   leaf: { c: [0.22, 0.52, 0.08], m: 0, r: 0.42, ds: 1, e: [0.012, 0.034, 0.004] },
   marking: { c: [0.62, 0.45, 0.20], m: 0, r: 0.4 },
-  glow: { e: [1, 0.76, 0.50], s: 9, strip: 1 },
+  glow: { e: [1, 0.755, 0.47], s: 9, strip: 1 },
   glowsoft: { e: [1, 0.76, 0.50], s: 4, strip: 1 },
   spot: { e: [1, 0.74, 0.45], s: 26 },
   shade: { e: [1, 0.62, 0.28], s: 4 },
@@ -72,7 +74,7 @@ export const shared = {
 
 const ENV_FN = /* glsl */`
 uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uSlide;
-varying vec3 vWPos;
+varying vec3 vWPos; float gNear = 1.;
 vec3 boxProject( vec3 d ) {
   vec3 mn = uBoxMin, mx = uBoxMax, pr = uProbe;
   if ( uSlide > .5 ) { mn.z += vWPos.z - pr.z; mx.z += vWPos.z - pr.z; pr.z = vWPos.z; }
@@ -80,6 +82,7 @@ vec3 boxProject( vec3 d ) {
   vec3 a = ( mx - vWPos ) / d, b = ( mn - vWPos ) / d;
   vec3 f = max( a, b );
   float t = max( min( min( f.x, f.y ), f.z ), .05 );
+  gNear = t / max( length( vWPos + d * t - pr ), .1 );
   return normalize( mix( d, vWPos + d * t - pr, step( .0001, t ) ) );
 }`
 
@@ -93,7 +96,9 @@ const LIGHT = /* glsl */`
   #ifndef USE_LIGHTMAP
     irradiance += envIrr;
   #endif
-  vec3 ibl = getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );
+  // a wall far nearer than the probe comes with the wrong parallax: blur it instead of ghosting
+  boxProject( normalize( transformDirectionByInverseViewMatrix( reflect( - geometryViewDir, geometryNormal ), viewMatrix ) ) );
+  vec3 ibl = getIBLRadiance( geometryViewDir, geometryNormal, max( material.roughness, mix( .62, 0., smoothstep( .10, .75, gNear ) ) ) );
   float occ = 1.;
   #ifdef USE_LIGHTMAP
     // rescale the room probe by how much light really arrives here
@@ -158,7 +163,7 @@ const stripLook = (m) => {
       .replace('#include <color_fragment>', `
         float x = abs( vX ), w = fwidth( vX );
         float core = exp( - pow( x / .62, 4. ) );
-        vec3 prof = mix( vec3( .60, .24, .055 ), vec3( 1.45, 1.42, 1.36 ), core );
+        vec3 prof = mix( vec3( .64, .275, .05 ), vec3( 1.45, 1.43, 1.32 ), core );
         diffuseColor.rgb *= mix( prof, vec3( 1.05, .92, .82 ), smoothstep( .7, 2.5, w ) );`)
   }
 }
@@ -175,6 +180,7 @@ export function material(name, room, lightMap) {
   else if (d.s) {
     m = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...d.e.map((v) => v * d.s)) })
     if (d.strip) stripLook(m)
+    if (name === 'tint') { m.transparent = true; m.opacity = 0.78; m.depthWrite = false }
   } else {
     const o = {
       color: new THREE.Color().setRGB(...d.c), metalness: d.m, roughness: d.r, vertexColors: true,

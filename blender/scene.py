@@ -13,6 +13,7 @@ MATS = {
     'champagne': ((.64, .56, .47), 1, .28, None, 0),
     'steel':     ((.50, .475, .45), 1, .32, None, 0),
     'darkmetal': ((.15, .142, .135), 1, .36, None, 0),
+    'bronze':    ((.30, .235, .185), 1, .32, None, 0),
     'gold':      ((.83, .59, .30), 1, .24, None, 0),
     'stone':     ((.25, .24, .235), 0, .20, None, 0),
     'deck':      ((.24, .23, .22), 0, .22, None, 0),
@@ -21,6 +22,7 @@ MATS = {
     'blackglass': ((.012, .013, .015), 0, .08, None, 0),
     'counter':   ((.045, .042, .042), 0, .14, None, 0),
     'wood':      ((.115, .058, .032), 0, .36, None, 0),
+    'tint':      ((0, 0, 0), 0, 1, None, 0),
     'rubber':    ((.03, .03, .03), 0, .7, None, 0),
     'grate':     ((.16, .14, .12), 1, .5, None, 0),
     'paint':     ((.8, .8, .8), 0, .55, None, 0),     # tinted by vertex colour
@@ -31,9 +33,9 @@ MATS = {
     'glowsoft':  ((1, .8, .6), 0, 1, WARM, 3.2),
     'spot':      ((1, .9, .8), 0, 1, (1.0, .74, .45), 26.0),
     'shade':     ((1, .8, .6), 0, 1, (1.0, .62, .28), 4.0),
-    'cyan':      ((.2, .9, .9), 0, 1, CYAN, 5.0),
-    'red':       ((.9, .1, .1), 0, 1, (1.0, .05, .03), 6.0),
-    'core':      ((.2, .9, .9), 0, 1, (.05, .82, .70), 5.0),
+    'cyan':      ((.2, .9, .9), 0, 1, CYAN, 12.0),
+    'red':       ((.9, .1, .1), 0, 1, (1.0, .05, .03), 14.0),
+    'core':      ((.2, .9, .9), 0, 1, (.05, .82, .70), 9.0),
     'screen':    ((.02, .02, .02), 0, .1, (.10, .42, .40), .55),
     'desk':      ((.02, .02, .02), 0, .1, (.08, .32, .30), .12),
     'leatherdark': ((.035, .032, .030), 0, .42, None, 0),
@@ -206,15 +208,27 @@ def pillow(outline, t=.08, puff=.03, edge=.03, rings=6, seg=.03):
     """Upholstered pad lying in the xy plane, back at z=0."""
     L = resample(outline, seg, True)
     c = L.mean(0)
+    top = offset(L, -edge)
+    # crown: the height follows the distance to the seam, not the distance to a centre point
+    def dist(q):
+        a, b = top, np.roll(top, -1, 0)
+        ab = b - a
+        k = np.clip(((q[:, None] - a) * ab).sum(2) / ((ab * ab).sum(1) + 1e-12), 0, 1)
+        return np.linalg.norm(q[:, None] - (a + ab * k[..., None]), axis=2).min(1)
+    span = min(np.ptp(top, axis=0)) * .5
+    def fmap(q, d):
+        s = np.clip(dist(q) / span, 0, 1)
+        return np.column_stack([q, t + puff * s * s * (3 - 2 * s) + d])
+    cell = max(seg, span * 2 / 14)
+    crown = plate(top, fmap=fmap, cell=cell).orient_to((c[0], c[1], 9))
+    rim = resample(top, cell, True)      # same points as the crown's edge, so the seam stays closed
     P = []
-    for k in np.linspace(0.02, 1, rings):
-        rad = 1 - k * k
-        P.append(np.column_stack([c + (offset(L, -edge) - c) * k, np.full(len(L), t + puff * rad)]))
-    for a in np.linspace(0, math.pi / 2, 4)[1:]:
-        P.append(np.column_stack([offset(L, -edge * (1 - math.sin(a))), np.full(len(L), t - edge * (1 - math.cos(a)))]))
-    P.append(np.column_stack([L, np.full(len(L), edge * .5)]))
-    P.append(np.column_stack([offset(L, -edge * .5), np.zeros(len(L))]))
-    return grid(np.stack(P, 1), closed_u=True).orient_to((c[0], c[1], 9))
+    full = offset(rim, edge)
+    for a in np.linspace(0, math.pi / 2, 5):
+        P.append(np.column_stack([rim + (full - rim) * math.sin(a), np.full(len(rim), t - edge * (1 - math.cos(a)))]))
+    P.append(np.column_stack([full, np.full(len(rim), edge * .5)]))
+    P.append(np.column_stack([rim + (full - rim) * .5, np.zeros(len(rim))]))
+    return weld(join([crown, grid(np.stack(P, 1), closed_u=True).orient_to((c[0], c[1], 9))]))
 
 
 def book_row(room, x, y, z, length, rnd, axis=0, depth=.17, col=None):

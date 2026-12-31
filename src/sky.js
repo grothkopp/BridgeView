@@ -30,7 +30,7 @@ const PAINT = /* glsl */`
     vec2 q = vQ;
     if ( uPass < .5 ) {
       float e = .0012, h = height( q ), hx = height( q + vec2( e, 0. ) ), hy = height( q + vec2( 0., e ) );
-      float sea = .545, land = smoothstep( sea - .0015, sea + .0015, h );
+      float sea = .572, land = smoothstep( sea - .0015, sea + .0015, h );
       float up = clamp( ( h - sea ) / .16, 0., 1. ), wet = fb( q * 4.1 + 77., 7, .55 );
       vec3 g = mix( vec3( .150, .115, .055 ), vec3( .030, .068, .018 ), smoothstep( .40, .56, wet ) );
       g = mix( g, vec3( .135, .105, .070 ), smoothstep( .35, .8, up ) ); g = mix( g, vec3( .75 ), smoothstep( .80, .96, up + .3 * ( wet - .5 ) ) );
@@ -73,7 +73,7 @@ export function makeSky(renderer, size = 4096) {
   const dir = (az, el) => new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
   const D = Math.PI / 180
   // fit the limb through three directions read off the bridge panorama
-  const p = [[-20, 4.5], [0, 10.5], [24, 14.5]].map(([a, e]) => dir(a * D, e * D))
+  const p = [[-22, 3.5], [0, 11.5], [24, 14.5]].map(([a, e]) => dir(a * D, e * D))
   const M = new THREE.Matrix3().set(...p[0].toArray(), ...p[1].toArray(), ...p[2].toArray()).invert()
   const c = new THREE.Vector3(1, 1, 1).applyMatrix3(M)
   const cosR = 1 / c.length(); c.normalize()
@@ -95,7 +95,7 @@ export function makeSky(renderer, size = 4096) {
   const uniforms = {
     tGround: { value: tGround }, tCloud: { value: tCloud }, uT1: { value: t1.divideScalar(cap) }, uT2: { value: t2.divideScalar(cap) }, uGlint: { value: g },
     uC: { value: c }, uR: { value: R }, uSun: { value: sun }, uTime: { value: 0 },
-    uGal: { value: dir(78 * D, 33 * D) },
+    uGal: { value: dir(78 * D, 33 * D) }, uPl: { value: dir(-86 * D, 3.2 * D) },
   }
   const mat = new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false,
@@ -109,7 +109,7 @@ export function makeSky(renderer, size = 4096) {
       }`,
     fragmentShader: /* glsl */`
       varying vec3 vD;
-      uniform vec3 uC, uSun, uGal; uniform float uR, uTime; 
+      uniform vec3 uC, uSun, uGal, uPl; uniform float uR, uTime; 
       uniform sampler2D tGround, tCloud; uniform vec3 uT1, uT2, uGlint;
       float h1( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       vec3 h3( vec3 p ) { return vec3( h1( p ), h1( p + 19.7 ), h1( p + 41.3 ) ); }
@@ -158,6 +158,31 @@ export function makeSky(renderer, size = 4096) {
         col += vec3( 1., .62, .30 ) * ( bulge * .9 + core * 2.6 );
         return col * 1.15;
       }
+      // a ringed gas giant abeam to port, seen from the ready room and the mess
+      vec4 ringed( vec3 d, float px ) {
+        float b = dot( d, uPl ); if ( b < .93 ) return vec4( 0. );
+        const float R = .112; vec3 N = normalize( vec3( .34, .90, .27 ) ), S = normalize( vec3( .52, .42, .74 ) );
+        float q = length( cross( d, uPl ) ), body = clamp( .5 + ( R - q ) / px, 0., 1. );
+        float t = b - sqrt( max( b * b - 1. + R * R, 0. ) );
+        vec3 n = normalize( d * t - uPl ); float la = dot( n, N );
+        float w = fbm( vec3( la * 9., n.xz * 2.2 ) ) - .5;
+        float bd = .5 + .5 * sin( la * 21. + w * 5. ), fine = ns( vec3( la * 46. + w * 7., 1., 4. ) );
+        vec3 c = mix( vec3( .46, .25, .12 ), vec3( .95, .74, .50 ), bd ); c = mix( c, vec3( .80, .50, .28 ), fine * .55 );
+        float dl = dot( n, S ), tr = dot( uPl, N ) / dot( d, N );
+        c *= smoothstep( -.10, .55, dl ) * 1.05 + .006;
+        c += vec3( .9, .55, .28 ) * .35 * pow( 1. - max( dot( n, - d ), 0. ), 3. ) * smoothstep( -.1, .5, dl );
+        vec3 h = n * R; float sh = - dot( h, N ) / dot( S, N ); float rs = length( h + S * sh ) / R;       // ring shadow on the globe
+        if ( sh > 0. ) c *= 1. - .6 * smoothstep( 1.25, 1.35, rs ) * smoothstep( 2.3, 2.2, rs );
+        vec4 o = vec4( c * body, body );
+        vec3 p = d * tr - uPl; float r = length( p ) / R;
+        float den = smoothstep( 1.28, 1.36, r ) * smoothstep( 2.35, 2.28, r ) * ( .35 + .65 * ns( vec3( r * 34., 2., 7. ) ) ) * ( .55 + .45 * ns( vec3( r * 90., 5., 1. ) ) );
+        den *= 1. - .93 * smoothstep( .035, .012, abs( r - 1.93 ) );
+        float ax = dot( p, S ); float off = length( p - S * ax );
+        float lit = ax < 0. ? smoothstep( R * .96, R * 1.04, off ) : 1.;
+        vec4 g = vec4( mix( vec3( .85, .66, .46 ), vec3( .70, .66, .62 ), smoothstep( 1.4, 2.2, r ) ) * ( .02 + .85 * lit ) * den, den * .85 );
+        bool front = tr < t || body < .5;
+        return front ? g + o * ( 1. - g.a ) : o + g * ( 1. - o.a );
+      }
       void main() {
         vec3 d = normalize( vD );
         float px = max( length( fwidth( d ) ) * .62, 4e-4 );
@@ -173,6 +198,7 @@ export function makeSky(renderer, size = 4096) {
           float neb = fbm( d * 5.5 );
           col = vec3( .0012, .0018, .0038 ) + band * neb * neb * vec3( .035, .035, .055 );
           col += stars( d, px ) * ( .8 + band ) + galaxy( d );
+          vec4 rg = ringed( d, px * 1.6 ); col = col * ( 1. - rg.a ) + rg.rgb;
           float lit = .35 + .65 * smoothstep( -.3, .5, dot( normalize( d * cR - uC ), uSun ) );
           float a = max( ang, 0. );
           col += lit * ( vec3( .10, .42, 1. ) * 3.4 * exp( - a / .0042 ) + vec3( .03, .16, .75 ) * .34 * exp( - a / .022 ) );
@@ -187,7 +213,7 @@ export function makeSky(renderer, size = 4096) {
           float mu = max( dot( n, - d ), 0. );
           float ga = acos( clamp( dot( d, uGlint ), -1., 1. ) );
           float gl = exp( - ga * ga / .0070 ) + .38 * exp( - ga * ga / .040 );
-          vec3 s = land * day * ( 1. - .62 * cd.b * ( 1. - cl ) ) * 2.3;
+          vec3 s = land * day * ( 1. - .62 * cd.b * ( 1. - cl ) ) * 1.7;
           s += vec3( 1., .60, .24 ) * gl * ( .10 + .90 * water ) * 1.15 * ( 1. - .5 * cd.b );
           vec3 cc = mix( vec3( .46, .60, .90 ), vec3( 1., .96, .90 ), smoothstep( .15, .8, cd.g ) ) * ( .30 + 1.05 * cd.g );
           cc = cc * ( .35 + .65 * day ) * .95 + vec3( 1., .58, .24 ) * gl * ( .25 + 1.1 * cd.g );

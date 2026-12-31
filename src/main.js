@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, BrightnessContrastEffect, SMAAEffect, SMAAPreset } from 'postprocessing'
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, Effect, SMAAEffect, SMAAPreset } from 'postprocessing'
 import { loadTextures, material, shared } from './materials.js'
 import { makeSky } from './sky.js'
 import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial } from './screens.js'
@@ -50,7 +50,7 @@ async function loadRoom(name) {
   const room = makeRoom(name, meta[name])
   const [gltf, lm] = await Promise.all([
     loader.loadAsync(`./ship/${name}.glb`),
-    name === 'captain' ? null : new THREE.TextureLoader().loadAsync(`./ship/${name}.webp`),
+    name === 'captain' ? null : new THREE.TextureLoader().loadAsync(`./ship/${name}${touch ? '_s' : ''}.webp`),
   ])
   if (lm) {
     lm.flipY = false; lm.channel = 1; lm.colorSpace = THREE.SRGBColorSpace; lm.anisotropy = 4
@@ -154,13 +154,22 @@ const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloat
 composer.addPass(new RenderPass(scene, camera))
 const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.55, luminanceThreshold: 1.6, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
 const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
-const grade = new HueSaturationEffect({ saturation: 0.12 })
-const bc = new BrightnessContrastEffect({ brightness: 0, contrast: 0.36 })
+const grade = new HueSaturationEffect({ saturation: 0.24 })
+// filmic S-curve on luminance: contrast without crushing or tinting the shadows
+const bc = new Effect('Curve', `
+  float sc( float x ) { x = clamp( x, 0., 1. ); float a = pow( x, 1.72 ), b = pow( 1. - x, 1.72 ); return a / ( a + b ); }
+  void mainImage( const in vec4 i, const in vec2 uv, out vec4 o ) {
+    float l = max( dot( i.rgb, vec3( .3, .59, .11 ) ), 1e-4 );
+    vec3 pc = vec3( sc( i.r ), sc( i.g ), sc( i.b ) ), lm = i.rgb * sc( l ) / l;
+    vec3 c = mix( lm, pc, .45 );
+    c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, .35 + .65 * smoothstep( .0, .16, l ) );
+    o = vec4( clamp( c, 0., 1. ), i.a );
+  }`)
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
 const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false }); grain.blendMode.opacity.value = 0.055
 composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig))
 composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain))
-renderer.toneMappingExposure = 0.7
+renderer.toneMappingExposure = 1.12
 
 let dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.6), W = 0, H = 0
 if (Q.has('dpr')) dpr = +Q.get('dpr')
@@ -185,6 +194,7 @@ function visibility() {
   if (show.has('corridor')) show.add('bridge')
   // walking through a doorway: keep both sides
   for (const n in rooms) rooms[n].group.visible = n === 'captain' || show.has(n)
+  if (rooms.deck?.nodes.hull) rooms.deck.nodes.hull.visible = z === 'deck'
   for (const d of doors) d.g.visible = LINK[d.name].some((n) => show.has(n))
   for (const n of show) if (rooms[n] && !rooms[n].captured) capture(rooms[n])
   if (rooms.captain && rooms[z]?.rt && rooms.captain.from !== z) {

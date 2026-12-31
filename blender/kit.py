@@ -336,6 +336,13 @@ def plate(outer, holes=(), fmap=None, cell=.25, depth=0.0, chart=4.0):
                 else np.concatenate([np.min(np.linalg.norm(g[:, None] - allp[None], axis=2), 1)
                                      for g in np.array_split(G, 1 + len(G) * len(allp) // 20000000)])
             pts += [tuple(p) for p in G[d > cell * .35]]
+    # cut the sheet along the lightmap chart lines, so that no triangle straddles two charts
+    for ax in (0, 1):
+        for v0 in np.arange(lo[ax] + chart, hi[ax] - 1e-6, chart):
+            t = np.linspace(lo[1 - ax] - .01, hi[1 - ax] + .01, max(3, int((hi[1 - ax] - lo[1 - ax]) / cell) + 1))
+            k = len(pts)
+            pts += [(v0, x) if ax == 0 else (x, v0) for x in t]
+            edges += [(k + i, k + i + 1) for i in range(len(t) - 1)]
     v, _, f, *_ = geometry.delaunay_2d_cdt([Vector(p) for p in pts], edges, [], 0, 1e-6)
     v = A([tuple(p) for p in v])
     f = np.asarray([t for t in f if len(t) == 3], dtype=int)
