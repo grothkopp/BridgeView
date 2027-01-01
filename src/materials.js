@@ -27,12 +27,12 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.70, 0.682, 0.655], m: 0.86, r: 0.33 },
+  ivory: { c: [0.72, 0.71, 0.69], m: 0.72, r: 0.38 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
-  champagne: { c: [0.60, 0.57, 0.53], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
-  steel: { c: [0.44, 0.485, 0.55], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
+  champagne: { c: [0.56, 0.56, 0.555], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
+  steel: { c: [0.44, 0.50, 0.585], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
-  bronze: { c: [0.27, 0.262, 0.25], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.14 },
+  bronze: { c: [0.25, 0.262, 0.275], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
   brass: { c: [0.56, 0.40, 0.205], m: 1, r: 0.30, rm: T.brR, nm: T.brN, ns: 0.20 },
   stone: { c: [0.40, 0.39, 0.385], m: 0, r: 0.12, map: T.stone, rm: T.stoneR, planar: 1 },
@@ -46,8 +46,8 @@ const table = () => ({
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
   liner: { c: [0.10, 0.092, 0.085], m: 0, r: 0.6, fs: 1, env: 0.3 },
   cockglass: { c: [0.006, 0.008, 0.010], m: 0, r: 0.10, op: 0.62 },
-  counter: { c: [0.040, 0.037, 0.038], m: 0, r: 0.09, map: T.stone, env: 0.6 },
-  wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
+  counter: { c: [0.030, 0.030, 0.033], m: 0, r: 0.07, map: T.stone, env: 0.42 },
+  wood: { c: [0.20, 0.090, 0.046], m: 0, r: 0.36, map: T.wood, coat: 0.35 },
   tint: { e: [0, 0, 0], s: 1 },
   clear: { e: [0.16, 0.14, 0.12], s: 1 },
   rubber: { c: [0.03, 0.03, 0.03], m: 0, r: 0.7 },
@@ -74,6 +74,7 @@ export const shared = {
   uReflMat: { value: new THREE.Matrix4() },
   uReflY: { value: 0 },
   uReflOn: { value: 1 },
+  uNear: { value: 0 },                          // lifts light strips off their frames in the mirror, whose depth is coarse
 }
 
 const ENV_FN = /* glsl */`
@@ -128,15 +129,14 @@ const LIGHT = /* glsl */`
     vec4 rp = uReflMat * vec4( vWPos, 1. );
     vec2 ruv = rp.xy / rp.w;
     float rr = mix( roughness, material.roughness, .4 );
-    float lod = clamp( 1.0 + rr * 9., 0., 6. );
+    // many taps down a fine level: coarse levels turn slanted light lines into rows of dots
+    float lod = clamp( max( rr * 7. - .4, log2( .036 * rr * float( textureSize( uRefl, 0 ).y ) + 1e-4 ) ), 0., 6. );
     vec3 acc = vec3( 0. ); float ws = 0.;
     float jit = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5;
-    vec2 tx = exp2( lod ) / vec2( textureSize( uRefl, 0 ) );        // half a texel of the blurred level, to and fro: no stair steps
-    for ( int i = -5; i <= 5; i ++ ) {
-      float k = ( float( i ) + jit ) / 5.;
-      vec2 wig = tx * vec2( ( i & 1 ) == 0 ? -.5 : .5, ( i & 2 ) == 0 ? -.5 : .5 );
+    for ( int i = -6; i <= 6; i ++ ) {
+      float k = ( float( i ) + jit ) / 6.5;
       float w = exp( - 2.2 * k * k );
-      acc += min( textureLod( uRefl, ruv + wig + vec2( 0., k * rr * .20 ), lod ).rgb, vec3( 14. ) ) * w; ws += w;
+      acc += min( textureLod( uRefl, ruv + vec2( ( i & 1 ) == 0 ? -.008 * rr : .008 * rr, k * rr * .24 ), lod ).rgb, vec3( 14. ) ) * w; ws += w;
     }
     vec3 plan = acc / ws;
     float on = uReflOn * ( 1. - smoothstep( .03, .07, abs( vWPos.y - uReflY ) ) );
@@ -178,9 +178,10 @@ export function patch(mat, room, { planar = false, before } = {}) {
 // Light strips: a white-hot centre line in an amber diffuser.
 const stripLook = (m) => {
   m.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vFar;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvX = uv.y;')
+    s.uniforms.uNear = shared.uNear
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uNear; varying float vX; varying float vFar;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvX = uv.y;')
       // same spot on screen, slightly nearer: far strips no longer fight with their frames
-      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4( mvPosition.xyz * ( .9993 - .0030 * smoothstep( 4., 18., - mvPosition.z ) ), 1. );\nvFar = - mvPosition.z;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\ngl_Position = projectionMatrix * vec4( mvPosition.xyz * ( .9993 - uNear - .0030 * smoothstep( 4., 18., - mvPosition.z ) ), 1. );\nvFar = - mvPosition.z;')
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vFar;')
       .replace('#include <color_fragment>', `
         float x = abs( vX ), w = fwidth( vX );

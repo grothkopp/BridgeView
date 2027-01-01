@@ -426,7 +426,8 @@ def build():
     book_stack(R, 5.30, yA + .98, z + 1.17, rnd, 4)
     pothos(R, 5.98, yA + .25, 2.90, rnd, 22, 1.05, .5, .085, (-.36, .0), 54)
     # port counter: second plant and more books
-    bush(R, -5.36, yA - 1.45, z + 1.17, rnd, 110, .40, .32, .06)
+    t = vase(R, -5.36, yA - 1.45, z + 1.17, .13)
+    bush(R, -5.36, yA - 1.45, t - .05, rnd, 110, .40, .32, .06)
     book_stack(R, -5.02, yA - .62, z + 1.17, rnd, 4)
     # on the console end blocks, next to the steps
     zt = z + 1.262

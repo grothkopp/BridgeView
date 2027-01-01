@@ -140,6 +140,7 @@ function capture(room, passes = 3) {
   const vis = Object.values(rooms).map((r) => [r, r.group.visible])
   for (const [r] of vis) r.group.visible = r === room || (room.name === 'bridge' && r.name === 'corridor')
   shared.uReflOn.value = 0
+  const yaw = sky.uniforms.uYaw.value; sky.face(room.name)
   const oldFront = special.frontMesh?.visible
   for (let i = 0; i < passes; i++) {
     cubeCam.position.copy(room.probe)
@@ -149,6 +150,7 @@ function capture(room, passes = 3) {
     room.rt?.dispose(); room.rt = rt
   }
   if (special.frontMesh) special.frontMesh.visible = oldFront
+  sky.uniforms.uYaw.value = yaw
   room.captured = true
   shared.uReflOn.value = 1
   for (const [r, v] of vis) r.group.visible = v
@@ -198,6 +200,7 @@ addEventListener('resize', resize)
 let zone = '', t0 = 0, frames = 0, acc = 0, placeT = 0, paused = false, time = 0
 function visibility() {
   const z = zoneOf(player.x, player.y), show = new Set([z])
+  sky.face(z)
   if (z === 'bridge') { show.add('corridor'); show.add('ready') }   // its door frame closes the gap beside the bronze doors
   if (z === 'corridor') show.add('bridge')
   for (const d of doors) if (d.open > 0.004) { const [a, b] = LINK[d.name]; if (show.has(a) || show.has(b)) { show.add(a); show.add(b) } }

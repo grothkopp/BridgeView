@@ -63,6 +63,8 @@ function paintPlanet(renderer, size, L) {
   return r
 }
 
+const HANGAR_YAW = Math.PI * 1.03
+
 export function makeSky(renderer, size = 4096) {
   const tl = new THREE.TextureLoader()
   const load = (f, srgb) => {
@@ -95,15 +97,16 @@ export function makeSky(renderer, size = 4096) {
   const [tGround, tCloud] = paintPlanet(renderer, size, L)
   const uniforms = {
     tGround: { value: tGround }, tCloud: { value: tCloud }, uT1: { value: t1.divideScalar(cap) }, uT2: { value: t2.divideScalar(cap) }, uGlint: { value: g },
-    uC: { value: c }, uR: { value: R }, uSun: { value: sun }, uTime: { value: 0 },
+    uC: { value: c }, uR: { value: R }, uSun: { value: sun }, uTime: { value: 0 }, uYaw: { value: 0 },
     uGal: { value: dir(78 * D, 33 * D) }, uPl: { value: dir(-86 * D, 3.2 * D) },
   }
   const mat = new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false,
     vertexShader: /* glsl */`
-      varying vec3 vD;
+      varying vec3 vD; uniform float uYaw;
       void main() {
-        vD = position;
+        float c = cos( uYaw ), s = sin( uYaw );
+        vD = vec3( c * position.x + s * position.z, position.y, c * position.z - s * position.x );
         vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. );
         gl_Position = p.xyww;
         gl_Position.z = p.w * .999999;
@@ -232,6 +235,8 @@ export function makeSky(renderer, size = 4096) {
   mesh.renderOrder = 10
   return {
     mesh, earth, clouds, sun, uniforms,
+    // the shuttle bay looks out on the planet too: the sky is turned for that room only
+    face(room) { uniforms.uYaw.value = room === 'hangar' ? HANGAR_YAW : 0 },
     update(time) {
       uniforms.uTime.value = time
     },

@@ -1583,8 +1583,11 @@ def shuttle(R, x, y, z, yaw):
         ct = g_.V.mean(0)
         put(g_.orient_to(ct + (ct - A([ct[0] - .6, 0, 1.6])) * 9), 'cockglass', .1)
         Pw, Nw = fair(o, .006)
-        put(swp_n(rounded([(-.052, -.06), (.040, -.06), (.040, .008), (-.052, .008)], [0, 0, .004, .004], 2), Pw, Nw), 'rubber', .4)     # gasket
+        put(swp_n(rounded([(-.039, -.06), (.036, -.06), (.036, .006), (-.039, .006)], [0, 0, .004, .004], 2), Pw, Nw), 'rubber', .4)     # gasket
         put(swp_n(rounded([(-.030, -.09), (.030, -.09), (.030, .020), (-.030, .020)], [0, 0, .010, .010], 3), Pw, Nw), 'champagne', .6)
+    q = surf(np.column_stack([np.full(400, xs[-1] - .004), np.linspace(0, TAU, 401)[:-1]]), .0)
+    q = A([np.interp(np.linspace(0, 1, 120, endpoint=False), np.cumsum(np.r_[0, np.linalg.norm(np.diff(np.vstack([q, q[:1]]), axis=0), axis=1)]) / np.linalg.norm(np.diff(np.vstack([q, q[:1]]), axis=0), axis=1).sum(), np.r_[q[:, k], q[0, k]]) for k in range(3)]).T
+    put(tube(q, .011, 8, up=(1, 0, 0), closed=True), 'champagne', .6)   # rim around the nose lamp
     # cockpit: floor, two seats, glare shield with displays, bulkhead lights
     put(rbox(3.0, 2.2, .04, .01, 1, (2.55, 0, .98)), 'darkmetal', .5)
     for sy in (-.48, .48):
@@ -1632,7 +1635,7 @@ def shuttle(R, x, y, z, yaw):
         fl = (lambda o: A(o)) if sd == 0 else (lambda o: np.column_stack([A(o)[:, 0], math.pi - A(o)[:, 1]])[::-1])
         for o in ([(3.62, .30), (4.30, .30), (4.30, 1.02), (3.95, 1.02)], [(-3.35, .78), (-1.45, .78), (-1.45, 1.22), (-3.10, 1.22)], [(-2.55, .86), (-1.95, .86), (-1.95, 1.12), (-2.55, 1.12)]):
             q = fl(resample(rounded(o, .05, 4), .05, True)); q = np.vstack([q, q[:1]])
-            put(tube(surf(q, -.011), .006, 6), 'rubber', .2)
+            put(tube(surf(q, -.0115), .0032, 6), 'rubber', .2)
         for k_ in range(5):
             q = fl(np.column_stack([np.linspace(-1.80 + k_ * .07, -1.86 + k_ * .07, 5), np.linspace(.88, 1.10, 5)]))
             put(tube(surf(q, -.006), .011, 6), 'darkmetal', .3)
