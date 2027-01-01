@@ -34,18 +34,20 @@ const table = () => ({
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
   bronze: { c: [0.27, 0.262, 0.25], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
+  brass: { c: [0.56, 0.40, 0.205], m: 1, r: 0.30, rm: T.brR, nm: T.brN, ns: 0.20 },
   stone: { c: [0.40, 0.39, 0.385], m: 0, r: 0.12, map: T.stone, rm: T.stoneR, planar: 1 },
   deck: { c: [0.44, 0.42, 0.40], m: 0, r: 0.14, map: T.deck, rm: T.deckR, planar: 1 },
   marble: { c: [0.88, 0.77, 0.65], m: 0, r: 0.22, map: T.marble, rm: T.stoneR, planar: 1 },
   grate: { c: [0.17, 0.175, 0.18], m: 1, r: 0.46, rm: T.brR, nm: T.brN, ns: 0.6 },
-  leather: { c: [0.70, 0.625, 0.515], m: 0, r: 0.38, nm: T.leN, ns: 0.20 },
+  leather: { c: [0.70, 0.625, 0.515], m: 0, r: 0.36, nm: T.leN, ns: 0.34 },
   leatherdark: { c: [0.080, 0.066, 0.056], m: 0, r: 0.42, nm: T.leN, ns: 0.12 },
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
-  counter: { c: [0.022, 0.020, 0.021], m: 0, r: 0.08, env: 0.4 },
+  counter: { c: [0.040, 0.037, 0.038], m: 0, r: 0.09, map: T.stone, env: 0.6 },
   wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
   tint: { e: [0, 0, 0], s: 1 },
+  clear: { e: [0.16, 0.14, 0.12], s: 1 },
   rubber: { c: [0.03, 0.03, 0.03], m: 0, r: 0.7 },
   boot: { c: [1, 1, 1], m: 0, r: 0.22, vc: 1 },
   skin: { c: [0.88, 1.0, 1.3], m: 0, r: 0.5, vc: 1 },
@@ -53,7 +55,7 @@ const table = () => ({
   gloss: { c: [0.8, 0.8, 0.8], m: 0, r: 0.16, vc: 1 },
   hullgreen: { c: [0.035, 0.135, 0.085], m: 0, r: 0.18, coat: 0.6 },
   leaf: { c: [0.34, 0.80, 0.13], m: 0, r: 0.42, ds: 1, e: [0.020, 0.056, 0.007] },
-  marking: { c: [0.62, 0.45, 0.20], m: 0, r: 0.4 },
+  marking: { c: [0.80, 0.50, 0.12], m: 0, r: 0.35 },
   glow: { e: [1, 0.755, 0.47], s: 9, strip: 1 },
   glowsoft: { e: [1, 0.72, 0.42], s: 2.4, strip: 1 },
   spot: { e: [1, 0.74, 0.45], s: 26 },
@@ -210,6 +212,7 @@ export function material(name, room, lightMap) {
   else if (d.s) {
     m = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(...d.e.map((v) => v * d.s)) })
     if (d.strip) stripLook(m)
+    if (name === 'clear') { m.transparent = true; m.opacity = 0.22; m.depthWrite = false }
     if (name === 'tint') { m.transparent = true; m.opacity = 0.78; m.depthWrite = false }
   } else {
     const o = {

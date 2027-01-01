@@ -518,26 +518,35 @@ def sofa(R, path, face, h=.44, back=.86, depth=.62, closed=False, glow=True):
     Lg = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))])
     n = max(1, int(round(Lg[-1] / .85)))
     for i in range(n):
-        u = np.linspace(Lg[-1] * i / n + .006, Lg[-1] * (i + 1) / n - .006, 10)
+        u = np.linspace(Lg[-1] * i / n + .005, Lg[-1] * (i + 1) / n - .005, 15)
         q = P3(np.column_stack([np.interp(u, Lg, p[:, k]) for k in (0, 1)]), 0)
-        pf = 1 - np.abs(np.linspace(-1, 1, 10)) ** 6
-        seat = rounded([(.10, .25), (depth, .25), (depth, h), (.10, h + .01)], [.02, .05, .06, .03], 5)
-        bk = rounded([(-.06, .27), (.12, .27), (.15, h), (.06, back), (-.06, back)], [.02, .02, .05, .05, .05], 5)
+        pf = np.sqrt(np.maximum(0, 1 - np.abs(np.linspace(-1, 1, 15)) ** 7))
+        seat = rounded([(.10, .25), (depth + .01, .25), (depth + .03, h + .03), (.10, h + .01)], [.02, .07, .085, .03], 7)
+        bk = rounded([(-.06, .27), (.16, .27), (.21, h + .04), (.11, back + .03), (-.06, back + .03)], [.02, .02, .10, .085, .06], 7)
         for c in (seat, bk):
             m0 = c.mean(0)
             TT, SS, _ = frames(q, False, (0, 0, 1))
-            G = np.stack([q + SS * s * ((m0[0] + (c0[0] - m0[0]) * (.94 + .06 * pf)))[:, None]
-                          + A([0, 0, 1]) * ((m0[1] + (c0[1] - m0[1]) * (.94 + .06 * pf)))[:, None] for c0 in c], 1)
+            G = np.stack([q + SS * s * ((m0[0] + (c0[0] - m0[0]) * (.88 + .12 * pf)))[:, None]
+                          + A([0, 0, 1]) * ((m0[1] + (c0[1] - m0[1]) * (.90 + .10 * pf)))[:, None] for c0 in c], 1)
             R.add(join([grid(G, closed_v=True), fan(G[0]), fan(G[-1])]).orient_out(), 'leather', lm=1.2)
     e = P + S * s * (depth + .02)
     R.wall(*e[::3, :2], e[-1, :2]); R.wall(P[0, :2], e[0, :2]); R.wall(P[-1, :2], e[-1, :2])
 
 
 
-def cushion(R, x, y, z, yaw, col, s=.40):
-    m = pillow(rounded([(-s / 2, -s / 2), (s / 2, -s / 2), (s / 2, s / 2), (-s / 2, s / 2)], .07, 5), .10, .045, .05)
-    n = m.copy(); n.V = np.stack([m.V[:, 0], m.V[:, 2], m.V[:, 1]], 1)
-    R.add(n.rot('x', -16).rot('z', yaw).move(x, y, z + s / 2), 'paint', lm=1.3, col=col)
+def cushion(R, x, y, z, yaw, col, s=.46):
+    """Scatter cushion: full belly, thin seams, pinched corners, leaning back a little."""
+    u = np.sin(np.linspace(-1, 1, 19) * math.pi / 2)
+    U, W = np.meshgrid(u, u, indexing='ij')
+    X = U * s / 2 * (1 - .11 * (1 - W ** 2)); Z = W * s / 2 * (1 - .11 * (1 - U ** 2))
+    Z = Z - .05 * s * (1 - U ** 2) * (W > 0) * W                     # karate-chop dent in the top edge
+    T = .088 * (np.maximum(0, (1 - U ** 4) * (1 - W ** 4))) ** .55 + .003
+    for sg in (-1, 1):
+        g = grid(np.stack([X, sg * T, Z], 2), maxlen=9).orient_to((0, sg * 9, 0))
+        R.add(g.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'paint', lm=1.5, col=col)
+    e = np.vstack([np.column_stack([X[:, 0], Z[:, 0]]), np.column_stack([X[-1], Z[-1]])[1:], np.column_stack([X[:, -1], Z[:, -1]])[::-1][1:], np.column_stack([X[0], Z[0]])[::-1][1:-1]])
+    m = tube(np.column_stack([e[:, 0], 0 * e[:, 0], e[:, 1]]), .0055, 6, closed=True, up=(0, 1, 0))
+    R.add(m.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'paint', lm=.6, col=tuple(.55 * c for c in col))
 
 
 # --------------------------------------------------------------------- mess
@@ -604,7 +613,7 @@ def mess():
             R.add(rbox(.006, .006, .62, .002, 1).move(x, yy, .18), 'darkmetal', lm=.3)
     R.wall(*offset(cnt, .06)[::3], closed=True)
     coffee(R, .15, -16.95, .95)
-    for x, a in ((-.45, 40), (-.62, 200)):
+    for x, a in ((-.52, 40), (-.72, 200)):
         mug(R, x, -17.1, .95, a)
     fruit(R, -1.25, -17.05, .95, rnd)
     for x in (-3.0, -2.2, -1.4, -.6):
@@ -615,6 +624,7 @@ def mess():
     mug(R, -6.8, -18.5, .54, 60)
     bowl(R, -6.95, -20.7, .54, .13)
     sofa(R, arc(-2.6, -21.6, 1.55, 100, 260, .2), (0, 1))
+    tub_chair(R, -5.55, -18.75, 100); tub_chair(R, -5.6, -20.55, 78)
     table(R, -2.6, -21.4, .70, .55)
     lamp(R, -2.6, -21.35, .718, .8, True)
     cushion(R, -3.05, -22.68, .46, 16, (.10, .23, .15)); cushion(R, -2.05, -22.72, .46, -14, (.62, .33, .11))
@@ -641,31 +651,133 @@ def mess():
     return R
 
 
+def prism(poly, x0, x1, b=.006):
+    """Side silhouette (y, z) extruded along x with softened edges."""
+    poly = resample(poly, .03, True)
+    at = lambda q, x: np.column_stack([np.full(len(q), x), q])
+    inn = offset(poly, -b)
+    G = np.stack([at(inn, x0), at(poly, x0 + b), at(poly, x1 - b), at(inn, x1)], 1)
+    c = poly.mean(0)
+    caps = [plate(inn, (), lambda q, d, x=x: at(q, x), cell=.08).orient_to((x + sg * 9, *c)) for x, sg in ((x0, -1), (x1, 1))]
+    side = grid(G, closed_u=True)
+    # orient by the winding of the silhouette: it may be concave, so a centre point will not do
+    e = np.roll(poly, -1, 0) - poly
+    if (poly[:, 0] * np.roll(poly[:, 1], -1) - np.roll(poly[:, 0], -1) * poly[:, 1]).sum() < 0:
+        e = -e
+    n = A([0, e[0, 1], -e[0, 0]])
+    f = side.F[0]
+    if np.cross(side.V[f[1]] - side.V[f[0]], side.V[f[2]] - side.V[f[1]]) @ n < 0:
+        side = side.flip()
+    return [side] + caps
+
+
 def coffee(R, x, y, z):
-    k = 1.32                                             # the pride of the mess: a full-size machine
-    def add(m, mat, lm=1.6):
-        m = m.copy(); m.V = m.V * k; m.UV = m.UV * k
-        R.add(m.move(x, y, z), mat, lm=lm)
-    add(rbox(.46, .42, .035, .012, 3), 'champagne')
-    add(rbox(.44, .20, .56, .03, 4, (0, .10, .03)), 'blackglass')
-    add(rbox(.46, .40, .17, .03, 4, (0, 0, .42)), 'blackglass')
-    add(rbox(.47, .36, .02, .008, 2, (0, .0, .585)), 'champagne')
-    add(rbox(.36, .22, .02, .006, 2, (0, -.09, .035)), 'grate')
-    for s in (-1, 1):
-        for yy in (-.17, .17):
-            add(rbox(.030, .05, .56, .012, 3, (s * .232, yy, .03)), 'gold')
-        add(rbox(.012, .30, .50, .005, 2, (s * .224, .0, .06)), 'blackglass')
-        add(cyl(.018, .07, (s * .07, -.13, .352), .005, 16), 'champagne')
-        add(tube([(s * .20, -.16, .42), (s * .20, -.20, .33), (s * .20, -.18, .20)], .007, 8, up=(1, 0, 0)), 'champagne')
-    add(cyl(.045, .05, (0, -.13, .40), .01, 28), 'champagne')
-    add(tube([(0, -.15, .42), (0, -.27, .40)], .014, 10), 'rubber')
-    # bean hopper
-    add(lathe([(.105, .60), (.12, .60), (.13, .76), (.115, .76)], step=.03).orient_out(), 'blackglass')
-    add(cyl(.112, .07, (0, 0, .605), .01, 32), 'gloss', 1)
-    add(cyl(.135, .018, (0, 0, .76), .006, 36), 'gold')
-    X = np.linspace(-.16, .16, 5) * k
-    P = np.stack([np.column_stack([X + x, np.full(5, -.2055 * k + y), np.full(5, zz * k + z)]) for zz in (.445, .57)], 1)
-    quad_screen(R, P, 5, (x, y - 2, z + .5))
+    """Black and gold espresso machine with bean hopper, front towards -y."""
+    k = 1.22
+    def add(m, mat, lm=1.8):
+        for q in (m if isinstance(m, list) else [m]):
+            q = q.copy(); q.V = q.V * k; q.UV = q.UV * k
+            R.add(q.move(x, y, z), mat, lm=lm)
+    body = rounded([(-.25, .0), (.20, .0), (.20, .55), (.15, .60), (-.07, .60), (-.19, .40), (-.19, .355), (.00, .335), (.02, .06), (-.25, .055)],
+                   [.015, .02, .04, .05, .03, .02, .02, .03, .02, .015], 5)
+    add(prism(body, -.17, .17), 'blackglass')
+    cheek = rounded([(-.02, .0), (.212, .0), (.212, .56), (.155, .615), (-.072, .615), (-.205, .395), (-.205, .335), (-.03, .315)],
+                    [.02, .02, .045, .05, .04, .03, .03, .05], 6)
+    for sg in (-1, 1):
+        a, b = sorted((sg * .170, sg * .196))
+        add(prism(cheek, a, b, .007), 'brass')
+        q = rounded([(.03, .05), (.17, .05), (.17, .50), (.12, .55), (-.04, .55), (-.14, .39), (.03, .35)], .03, 4)
+        a, b = sorted((sg * .190, sg * .199))
+        add(prism(q, a, b, .003), 'darkmetal')
+        L = resample(rounded([(-.155, .405), (-.055, .575), (.13, .575)], [0, .04, 0], 5, False), .02)
+        pth = np.column_stack([np.full(len(L), sg * .200), L])
+        add(tube(pth, .0035, 6, up=(1, 0, 0)), 'glowsoft', .3)
+    # slanted touch display
+    X = np.linspace(-.150, .150, 5) * k + x
+    n_ = A([-.20, .12]) / math.hypot(.20, .12)
+    f0, f1 = A([-.19, .40]) + A([.12, .20]) * .14 + n_ * .003, A([-.19, .40]) + A([.12, .20]) * .90 + n_ * .003
+    P = np.stack([np.column_stack([X, np.full(5, f[0] * k + y), np.full(5, f[1] * k + z)]) for f in (f0, f1)], 1)
+    quad_screen(R, P, 2, (x, y - 2, z + 1.5))
+    # brew group with portafilter, spouts and cup
+    add(cyl(.050, .030, (0, -.115, .320), .006, 40), 'steel')
+    add(cyl(.056, .016, (0, -.115, .308), .005, 40), 'champagne')
+    add(cyl(.043, .045, (0, -.115, .262), .008, 40), 'steel')
+    add(tube([(0, -.150, .288), (0, -.20, .284), (0, -.30, .262)], .013, 14), 'blackglass')
+    add(tube([(0, -.150, .288), (0, -.185, .286)], .016, 14), 'gold')
+    for sg in (-1, 1):
+        add(tube([(0, -.115, .262), (sg * .014, -.115, .245), (sg * .018, -.115, .228)], .006, 8, up=(0, 1, 0)), 'steel')
+    # steam wand with cool-touch grip, dials
+    add(tube(spline([(-.125, -.13, .345), (-.130, -.20, .325), (-.135, -.225, .24), (-.140, -.235, .13)], .012), .0065, 10, up=(1, 0, 0)), 'steel')
+    add(tube([(-.1335, -.218, .262), (-.1365, -.229, .20)], .011, 10, up=(1, 0, 0)), 'blackglass')
+    for sx, r_ in ((.118, .020), (-.10, .014)):
+        m = cyl(r_, .022, b=.004, n=28).rot('x', 90)
+        add(m.move(sx, -.188, .378), 'gold')
+    # tray with slotted steel grid, feet
+    add(rbox(.31, .215, .010, .004, 2, (0, -.125, .056)), 'steel')
+    for i_ in range(11):
+        add(rbox(.27, .006, .003, .001, 1, (0, -.212 + i_ * .0165, .0655)), 'darkmetal', .8)
+    # hopper: gold collar and lid, clear drum, beans
+    add(cyl(.115, .022, (0, .055, .598), .006, 44), 'gold')
+    add(lathe(rounded([(.100, .620), (.128, .735), (.124, .735), (.096, .620)], .002, 2), (0, .055), step=.02), 'clear', .2)
+    add(lathe([(.0, .685), (.07, .684), (.108, .676), (.098, .622)], (0, .055), step=.03).orient_out(), 'paint', 4)
+    R.parts[-1]['col'] = (.16, .070, .030)
+    rnd = random.Random(4)
+    for i_ in range(230):                                # beans on top and against the glass
+        a = rnd.uniform(0, TAU)
+        if i_ < 80:
+            r_, h_ = .10 * math.sqrt(rnd.random()), .687
+        else:
+            h_ = rnd.uniform(.626, .684); r_ = .092 + (h_ - .62) * .22
+        t = np.linspace(0, math.pi, 6)
+        m = lathe(np.column_stack([.0062 * np.sin(t), -.0095 * np.cos(t)]), step=.008).orient_out()
+        m = m.rot('x', rnd.uniform(50, 130)).rot('z', rnd.uniform(0, 360)).move(r_ * math.cos(a), .055 + r_ * math.sin(a), h_)
+        add(m, 'gloss', 6)
+        R.parts[-1]['col'] = (.34, .155, .065)
+    add(cyl(.134, .016, (0, .055, .735), .005, 48), 'gold')
+    add(cyl(.126, .012, (0, .055, .750), .005, 48), 'blackglass')
+    add(cyl(.018, .016, (0, .055, .762), .005, 24), 'gold')
+    mug(R, x, y - .115 * k, z + .066 * k, 110)
+
+
+def tub_chair(R, x, y, yaw):
+    """Swivel armchair: cream shell in a champagne band over a lit plinth. Faces -y before yaw."""
+    put = lambda m, mt, lm=1.2: R.add(m.rot('z', yaw).move(x, y, 0), mt, lm=lm)
+    put(cyl(.36, .05, (0, 0, 0), .01, 48), 'darkmetal', .6)
+    put(lathe([(.372, .052), (.372, .082)], step=.05, maxlen=9).orient_out(), 'glowsoft', .3)
+    put(lathe(rounded([(0, .085), (.43, .085), (.455, .12), (.455, .20), (0, .20)], [0, .02, .03, .01, 0], 4, False), step=.05).orient_out(), 'champagne')
+    # wrap-around shell: thickness and height taper to the front edges of the arms
+    th = np.sort(np.r_[np.linspace(-118, 118, 41), [q * k for q in (121, 123.5, 125.5, 127, 128) for k in (-1, 1)]])
+    def wrap(ro, ri, z0, hi, lo, r):
+        G = []
+        for a in th:
+            f = (abs(a) / 128) ** 2.2
+            top = hi + (lo - hi) * f
+            sec = rounded([(ri, z0), (ro, z0), (ro + .02, top), (ri + .015, top)], [.01, .01, r, r], 7)
+            if r > .03 and abs(a) > 118:               # padded arms end in a soft curve
+                e, c_ = math.sqrt(max(0, 1 - ((abs(a) - 118) / 10) ** 2)), sec.mean(0)
+                sec = c_ + (sec - c_) * (.45 + .55 * e)
+            t = math.radians(a)
+            G.append(np.column_stack([np.sin(t) * sec[:, 0], np.cos(t) * sec[:, 0], sec[:, 1]]))
+        G = A(G)
+        return grid(G, closed_v=True), fan(G[0]), fan(G[-1])
+    for (ro, ri, z0, hi, lo, r), mt in (((.475, .452, .16, .66, .47, .008), 'champagne'), ((.450, .305, .18, .80, .60, .068), 'leather')):
+        g, a, b = wrap(ro, ri, z0, hi, lo, r)
+        if g.V[g.F[0][:3]].size:
+            f = g.F[len(g.F) // 2]; v = g.V
+            cen = v[f[f >= 0]].mean(0)
+            rad = np.hypot(cen[0], cen[1]); mid = (ro + ri) / 2
+            want = A([cen[0] / rad, cen[1] / rad, 0]) * (1 if rad > mid else -1)
+            nn = np.cross(v[f[1]] - v[f[0]], v[f[2]] - v[f[1]])
+            if abs(nn @ want) > 1e-12 and nn @ want < 0:
+                g = g.flip()
+        put(g, mt)
+        for c, sg in ((a, -1), (b, 1)):
+            e = c.V.mean(0); t = math.radians(128 * sg)
+            put(c.orient_to(e + A([math.cos(t) * sg, -math.sin(t) * sg, 0]) * 3), mt)
+    s = A([(.288 * math.sin(t), -.05 + (.30 if math.cos(t) > 0 else .36) * math.cos(t)) for t in np.linspace(0, -TAU, 64, endpoint=False)])
+    put(pillow(s, .205, .050, .055, rings=8).move(0, -.03, .20), 'leather', 1.4)
+    put(tube(P3(s * (.985, .985), .332) - (0, .03, 0), .0055, 6, closed=True), 'leather', .5)
+    R.disc(x, y, .50)
 
 
 def fruit(R, x, y, z, rnd):
@@ -1088,6 +1200,32 @@ def hangar():
         R.add(sweep([(-.05, -.01), (.05, -.01), (.05, .014), (-.05, .014)], (P + nrm * .42)[k], normals=nrm[k]), 'glow', lm=.25)
         for q in (-.25, .25):
             R.add(sweep(rounded([(q - .02, .38), (q + .02, .38), (q + .02, .43), (q - .02, .43)], .006, 1), P, normals=nrm), 'steel', lm=.4)
+    # vault lining: framed panels and louvres on both slopes, vents between the light strips
+    ls = np.r_[0, np.cumsum(np.linalg.norm(np.diff(sec, axis=0), axis=1))]
+    Fv = lambda q, d: np.column_stack([np.interp(q[:, 1], ls, sec[:, 0]) + d * np.interp(q[:, 1], ls, nrm[:, 0]), q[:, 0],
+                                       np.interp(q[:, 1], ls, sec[:, 1]) + d * np.interp(q[:, 1], ls, nrm[:, 2])])
+    for i in range(bays):
+        y = YB - .35 - (YB - YA - .7) * (i + .5) / bays
+        for sm in (4.55 + 2.05, ls[-1] - 4.55 - 2.05):
+            o = rounded([(y - 1.15, sm - 1.15), (y + 1.15, sm - 1.15), (y + 1.15, sm + .75), (y + .75, sm + 1.15), (y - .75, sm + 1.15), (y - 1.15, sm + .75)] if sm < 10 else
+                        [(y - 1.15, sm - .75), (y - .75, sm - 1.15), (y + .75, sm - 1.15), (y + 1.15, sm - .75), (y + 1.15, sm + 1.15), (y - 1.15, sm + 1.15)], .12, 4)
+            m = plate(offset(o, -.03), (), lambda q, d: Fv(q, d + .018), cell=.5)
+            R.add(m.orient_to((cx, y, 2)), 'steel' if i % 2 else 'champagne', lm=.8)
+            pw, nw = outline_on(Fv, o, .0, .12)
+            R.add(swp_n(rounded([(-.045, -.01), (.045, -.01), (.03, .05), (-.03, .05)], .012, 2), pw, nw), 'darkmetal', lm=.6)
+            sv = sm + (.62 if sm < 10 else -.62)
+            if i % 2 == 0:
+                for k_ in range(5):                  # louvre slats
+                    z_ = np.column_stack([np.linspace(y - .62, y + .62, 6), np.full(6, sv - .22 + k_ * .11)])
+                    pz = Fv(z_, .03); nz = Fv(z_, .04) - Fv(z_, .03)
+                    R.add(sweep([(-.035, -.01), (.035, -.01), (.020, .028), (-.035, .012)], pz, normals=nz / .01), 'darkmetal', lm=.5)
+            else:
+                z_ = np.column_stack([np.linspace(y - .8, y + .8, 6), np.full(6, sm)])
+                pz = Fv(z_, .02)
+                R.add(sweep(rounded([(-.07, -.01), (.07, -.01), (.05, .03), (-.05, .03)], .01, 2), pz, normals=(Fv(z_, .03) - pz) / .01), 'bronze', lm=.5)
+        for x in (cx - 3.45, cx + 3.45):
+            R.add(rbox(1.10, 1.50, .05, .02, 2).move(x, y, H - .05), 'champagne', lm=.7)
+            R.add(rbox(.96, 1.36, .02, .006, 2).move(x, y, H - .064), 'grate' if i % 2 else 'bronze', lm=.6)
     # ceiling light strips along the ship, ducts, vents
     for x in (cx - 4.6, cx - 2.3, cx + 2.3, cx + 4.6):
         for i in range(bays):
@@ -1193,6 +1331,7 @@ def hangar():
         for k in range(n):
             crate(R, x + rnd.uniform(-.15, .15) + (k % 2) * .1, y + (k % 2) * 1.0, .62 * (k // 2), rnd.uniform(-6, 6), rnd)
         R.box(x, y + .5, 1.3, 2.2)
+    hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly)
     shuttle(R, lx, ly, 0, 24)
     R.wall((X0 + .5, YB), (X0 + .5, YA + .9)); R.wall((X1 - .5, YB), (X1 - .5, YA + .9)); R.wall((X0, YA + .9), (X1, YA + .9))
     R.wall((X0, YB - .12), (CX - 1.0, YB - .12)); R.wall((CX + 1.0, YB - .12), (X1, YB - .12))
@@ -1224,6 +1363,90 @@ def crate(R, x, y, z, a, rnd):
         put(rbox(.07, d + .02, h + .012, .02, 2, (sx * (w / 2 - .12), 0, -.004)), 'champagne', .7)
     put(rbox(.24, .02, .05, .008, 2, (0, -d / 2 - .008, h * .55)), 'gold', .7)
     put(rbox(.24, .02, .05, .008, 2, (0, d / 2 + .008, h * .55)), 'gold', .7)
+
+
+def hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly):
+    """Floor markings and ground equipment around the landing circle."""
+    flat = lambda w, l, x, y, a=0, mt='marking', z=0: R.add(rbox(w, l, .003, .001, 1).rot('z', a).move(x, y, z), mt, lm=.4)
+    # walkway from the door to the circle, edged in yellow with chevrons
+    for sx in (-1, 1):
+        flat(.07, 5.0, CX + sx * 1.05, YB - 2.9)
+    for i in range(4):
+        for sg in (-1, 1):
+            flat(.13, .62, CX + sg * .20, YB - 1.5 - i * 1.15, -sg * 52)
+    # drain channels across the deck with a thin light line
+    for y in (-54.0, -67.2):
+        flat(X1 - X0 - 1.6, .46, (X0 + X1) / 2, y, 0, 'champagne', -.0006)
+        flat(X1 - X0 - 1.7, .36, (X0 + X1) / 2, y, 0, 'grate', .0008)
+        for sg in (-1, 1):
+            flat(X1 - X0 - 1.6, .05, (X0 + X1) / 2, y + sg * .36)
+    # parking bays along both walls: hatched corners
+    for x, sd in ((X0 + 2.9, 1), (X1 - 2.9, -1)):
+        for y in (-52.2, -57.2, -62.2, -66.4):
+            flat(1.0, .07, x - sd * .5, y); flat(.07, .5, x, y)
+    put = None
+    def kit(x, y, a):
+        return lambda m, mt, lm=1.0: R.add(m.rot('z', a).move(x, y, 0), mt, lm=lm)
+    # tool trolley
+    for x, y, a in ((X1 - 2.3, -61.0, 8), (X0 + 2.5, -58.4, -12)):
+        put = kit(x, y, a)
+        put(rbox(1.00, .56, .70, .035, 4, (0, 0, .20)), 'steel')
+        for i in range(4):
+            for sg in (-1, 1):
+                put(rbox(.90, .014, .135, .012, 2, (0, sg * .281, .235 + i * .158)), 'hullgreen' if i == 3 else 'ivory')
+                put(rbox(.40, .020, .018, .006, 2, (0, sg * .292, .335 + i * .158)), 'gold', .6)
+        put(rbox(1.06, .62, .045, .018, 3, (0, 0, .90)), 'champagne')
+        put(rbox(.96, .52, .012, .006, 2, (0, 0, .942)), 'rubber')
+        put(tube([(-.53, -.22, .86), (-.64, -.20, .90), (-.66, 0, .91), (-.64, .20, .90), (-.53, .22, .86)], .016, 10), 'champagne', .6)
+        for wx in (-.38, .38):
+            for wy in (-.20, .20):
+                put(tube([(wx, wy - .025, .095), (wx, wy + .025, .095)], .095, 24), 'rubber', .7)
+                put(rbox(.05, .09, .12, .01, 2, (wx, wy, .10)), 'darkmetal', .6)
+        put(rbox(.30, .20, .035, .01, 2, (.28, .05, .954)), 'darkmetal'); put(rbox(.06, .26, .03, .01, 2, (-.05, -.02, .954)), 'steel')
+        put(cyl(.045, .15, (-.33, .10, .954), .01, 24), 'gold'); put(cyl(.035, .11, (-.22, .12, .954), .01, 24), 'steel')
+        R.box(x, y, 1.25, .75, a)
+    # coolant cart: lying tank in a frame, hose drum
+    x, y, a = X0 + 2.6, -63.6, 78
+    put = kit(x, y, a)
+    t = np.linspace(0, math.pi, 22)
+    prof = [(.42 * min(1, math.sin(q) * 1.9) ** .6, -.98 * math.cos(q)) for q in t]
+    rings = [np.column_stack([np.full(40, zq), r_ * np.cos(w_), .80 + r_ * np.sin(w_)]) for r_, zq in prof for w_ in [np.linspace(0, TAU, 40, endpoint=False)]]
+    put(loft([q for q in rings if np.ptp(q[:, 1]) > .01]), 'pearl')
+    for px in (-.52, 0, .52):
+        put(tube(np.column_stack([np.full(49, px), .424 * np.cos(np.linspace(0, TAU, 49)), .80 + .424 * np.sin(np.linspace(0, TAU, 49))]), .016, 8, up=(1, 0, 0)), 'gold', .5)
+    put(rbox(1.9, .74, .10, .03, 3, (0, 0, .26)), 'darkmetal')
+    for px in (-.6, .6):
+        put(rbox(.10, .66, .30, .03, 3, (px, 0, .33)), 'steel', .7)
+        for wy in (-.34, .34):
+            put(tube([(px, wy - .05, .15), (px, wy + .05, .15)], .15, 28), 'rubber', .7); put(tube([(px, wy - .055, .15), (px, wy + .055, .15)], .07, 20), 'steel', .6)
+    put(rbox(.05, .30, .22, .02, 2, (1.0, 0, .68)), 'darkmetal'); put(rbox(.012, .20, .05, .004, 1, (1.03, 0, .80)), 'cyan', .3)
+    R.box(x, y, 2.2, .95, a)
+    # service post with a charge cable to the shuttle
+    x, y = lx + 3.1, ly + 4.3
+    put = kit(x, y, 0)
+    put(cyl(.30, .04, b=.012, n=40), 'champagne'); put(rbox(.34, .26, 1.06, .07, 5, (0, 0, .03)), 'ivory'); put(rbox(.36, .28, .05, .02, 3, (0, 0, .72)), 'gold', .6)
+    X = np.linspace(-.13, .13, 5) + x
+    quad_screen(R, np.stack([np.column_stack([X, np.full(5, y + .134), np.full(5, h_)]) for h_ in (.82, 1.03)], 1), 6, (x, y + 3, 1))
+    put(rbox(.22, .012, .016, .004, 1, (0, .132, .66)), 'cyan', .3)
+    R.disc(x, y, .32)
+    put(tube(spline([(0, -.13, .50), (0, -.34, .44), (-.10, -.62, .10), (-.35, -1.0, .035), (-.62, -1.7, .035), (-.50, -2.25, .035), (-.62, -2.60, .30), (-.70, -2.75, .92)], .06), .024, 10), 'rubber', .6)
+    # travel cases next to the ramp side and by the door
+    for x, y, a, n in ((lx - 3.7, ly + 4.6, 28, 3), (X1 - 2.2, -52.2, 90, 3)):
+        for i in range(n):
+            w, d, h = ((.80, .46, .34), (.74, .42, .28), (.56, .40, .44))[i % 3]
+            px, pz = (0, 0) if i == 0 else (.02, .345) if i == 1 else (.82, 0)
+            b = a + (0, 5, -14)[i % 3]
+            pos = A([x + px * math.cos(math.radians(a)), y + px * math.sin(math.radians(a))])
+            pc = lambda m, mt, lm=1.0: R.add(m.rot('z', b).move(pos[0], pos[1], pz), mt, lm=lm)
+            pc(rbox(w, d, h, .035, 4), 'steel')
+            for q in np.linspace(-w * .36, w * .36, 5):
+                pc(rbox(.016, d + .008, h * .80, .003, 1, (q, 0, h * .10)), 'champagne', .5)
+            pc(rbox(w + .010, d + .010, .022, .006, 2, (0, 0, h * .62)), 'darkmetal', .5)
+            for cx_ in (-1, 1):
+                for cy_ in (-1, 1):
+                    pc(rbox(.07, .07, h + .012, .025, 3, (cx_ * (w / 2 - .028), cy_ * (d / 2 - .028), -.004)), 'darkmetal', .5)
+            pc(tube([(-.10, -d / 2 - .012, h * .45), (-.08, -d / 2 - .035, h * .45), (.08, -d / 2 - .035, h * .45), (.10, -d / 2 - .012, h * .45)], .009, 8), 'gold', .5)
+        R.box(x + .38 * math.cos(math.radians(a)), y + .38 * math.sin(math.radians(a)), 1.7, .62, a)
 
 
 def shuttle(R, x, y, z, yaw):
@@ -1282,17 +1505,32 @@ def shuttle(R, x, y, z, yaw):
         nn_ /= np.linalg.norm(nn_, axis=1, keepdims=True) + 1e-9
         nn_ *= np.sign((nn_ * (p - np.column_stack([p[:, 0], 0 * x, 0 * x + 1.5]))).sum(1))[:, None]
         return p + nn_ * (d + .012)
+
+    def fair(o, d, n_=10):
+        """Outline on the hull, evenly spaced in space and smoothed across the facets."""
+        Lw = resample(o, .02, True); Pw = surf(Lw, d); Nw = surf(Lw, d + .01) - Pw
+        keep = np.r_[True, np.linalg.norm(np.diff(Pw, axis=0), axis=1) > .004]; Pw, Nw = Pw[keep], Nw[keep]
+        L3 = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.vstack([Pw, Pw[:1]]), axis=0), axis=1))]
+        u_ = np.linspace(0, L3[-1], int(L3[-1] / .03), endpoint=False)
+        Pw, Nw = (np.stack([np.interp(u_, L3, np.r_[Q_[:, k], Q_[0, k]]) for k in range(3)], 1) for Q_ in (Pw, Nw))
+        for _ in range(n_):
+            Pw = (np.roll(Pw, 1, 0) + 2 * Pw + np.roll(Pw, -1, 0)) / 4
+            Nw = (np.roll(Nw, 1, 0) + 2 * Nw + np.roll(Nw, -1, 0)) / 4
+        return Pw, Nw / np.linalg.norm(Nw, axis=1, keepdims=True)
     hp_ = math.pi / 2
     wind = rounded([(1.95, hp_ - .66), (3.30, hp_ - .98), (4.10, hp_ - .62), (4.22, hp_), (4.10, hp_ + .62), (3.30, hp_ + .98), (1.95, hp_ + .66), (1.80, hp_)],
                    [.10, .16, .16, .3, .16, .16, .10, .3], 5)
-    sidew = rounded([(.80, .22), (3.05, .19), (2.45, .55), (1.0, .58)], [.08, .06, .10, .10], 5)
+    ha = np.linspace(-.9, .62, 200)                  # side window: straight edges on the upper flank facet
+    hz = rad(ha) * np.sin(ha)
+    e_ = resample(rounded([(.86, .50), (3.30, .47), (2.62, .765), (1.12, .765)], [.13, .07, .13, .11], 9), .03, True)
+    sidew = np.column_stack([e_[:, 0], np.interp((e_[:, 1] - .42) / .58, hz, ha)])
     for o in (wind, sidew, np.column_stack([sidew[:, 0], math.pi - sidew[:, 1]])[::-1]):
-        g_ = plate(o, (), surf, cell=.09)
+        g_ = plate(o, (), lambda q, d: surf(q, d + .006), cell=.05)
         ct = g_.V.mean(0)
         g_ = g_.orient_to(ct + (ct - A([ct[0] - .6, 0, 1.6])) * 9)
         put(g_, 'blackglass')
-        Pw, Nw = outline_on(surf, o, 0, .06)
-        put(swp_n(rounded([(-.022, -.03), (.022, -.03), (.022, .012), (-.022, .012)], .006, 2), Pw, Nw), 'champagne', .5)
+        Pw, Nw = fair(o, .006)
+        put(swp_n(rounded([(-.026, -.05), (.026, -.05), (.026, .018), (-.026, .018)], [0, 0, .010, .010], 3), Pw, Nw), 'champagne', .6)
     for tq in (-.34, .34):                           # canopy mullions
         q = np.column_stack([np.linspace(1.90, 4.13, 24), hp_ + tq * np.linspace(.92, 1.0, 24)])
         Pw, Nw = surf(q, 0), surf(q, 1e-2) - surf(q, 0)
@@ -1308,8 +1546,8 @@ def shuttle(R, x, y, z, yaw):
             g_ = plate(o, (), surf, cell=.09)
             ct = g_.V.mean(0)
             put(g_.orient_to(ct + (ct - A([ct[0], 0, 1.5])) * 9), 'hullgreen')
-            Pw, Nw = outline_on(surf, o, .004, .03)
-            put(swp_n(rounded([(-.014, -.03), (.014, -.03), (.014, .016), (-.014, .016)], .004, 2), Pw, Nw), 'gold', .5)
+            Pw, Nw = fair(o, .004, 5)
+            put(swp_n(rounded([(-.016, -.05), (.016, -.05), (.016, .018), (-.016, .018)], [0, 0, .005, .005], 2), Pw, Nw), 'gold', .5)
             q = fl(np.column_stack([np.linspace(x0_ + .35, x1_ - .45, 16), np.full(16, th_(hl))]))
             put(tube(surf(q, .004), .020, 8), 'glowamber', .3)
     for xq in (-2.75, -1.15, .62, 1.62):             # panel joints over the back
@@ -1336,7 +1574,7 @@ def shuttle(R, x, y, z, yaw):
     # door frame, cabin and ramp
     yo = float(np.interp(0, xs, hw)) + .06
     fr = rounded([(dx0 - .02, dz0 - .02), (dx1 + .02, dz0 - .02), (dx1 + .02, dz1 + .02), (dx0 - .02, dz1 + .02)], [.06, .06, .34, .34], 8)
-    Fy = lambda q, d: np.stack([q[:, 0], yo - .10 + d + 0 * q[:, 1] - np.clip(q[:, 1] - 1.6, 0, 9) ** 2 * .28, q[:, 1]], 1)
+    Fy = lambda q, d: np.stack([q[:, 0], yo - .10 + d + 0 * q[:, 1] - np.clip(q[:, 1] - 1.55, 0, 9) ** 2 * .37, q[:, 1]], 1)
     H_ = resample(fr, .08, True)
     Pp, Nn = outline_on(Fy, H_, .06, .08)
     put(swp_n(rounded([(-.10, -.36), (.10, -.36), (.08, .07), (-.08, .07)], .02, 3), Pp, Nn), 'steel', .8)
