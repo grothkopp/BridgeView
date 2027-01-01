@@ -83,6 +83,8 @@ for f in sorted(os.listdir(src)):
     # white balance: every room ends at the same warm grey, however much light its walls bounced
     mean = rgb[m & (rgb.max(2) < 4)].mean(0)
     gain = np.clip(np.array([.87, .765, .67]) * mean[1] / .765 / mean, .78, 1.45)
+    if name == 'engine':                                 # keep the reactor's teal
+        gain = gain ** .4
     rgb *= gain * (mean @ LUM) / ((mean * gain) @ LUM)
     print(name, 'white balance', gain.round(2))
     rgb = np.clip(rgb / RANGE, 0, 1)

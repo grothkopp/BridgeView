@@ -30,7 +30,7 @@ def materials():
         nt = m.node_tree
         nt.nodes.clear()
         out = nt.nodes.new('ShaderNodeOutputMaterial')
-        if n in ('frontglass', 'forcefield', 'clear'):
+        if n in ('frontglass', 'forcefield', 'clear', 'cockglass'):
             s = nt.nodes.new('ShaderNodeBsdfTransparent')
             nt.links.new(s.outputs[0], out.inputs[0])
             r[n] = m

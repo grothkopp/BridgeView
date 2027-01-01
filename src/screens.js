@@ -194,23 +194,36 @@ export function coreMaterial() {
       float h( vec2 p ) { return fract( sin( dot( p, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ); }
       float n( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h( i ), h( i + vec2( 1, 0 ) ), f.x ), mix( h( i + vec2( 0, 1 ) ), h( i + 1. ), f.x ), f.y ); }
       void main() {
-        vec2 c = vP.xz - vec2( -5.6, 34.3 ); float a = atan( c.x, c.y );
-        float f = abs( dot( normalize( vN ), normalize( vV ) ) );
-        float k = a * 26. / 6.28318, id = floor( k ), x = ( fract( k ) - .5 ) * 2.;     // glass tubes side by side
-        float y = vP.y, tube = sqrt( max( 0., 1. - x * x ) );
-        float gap = .68 + .32 * smoothstep( 1., .70, abs( x ) );
-        float fl = n( vec2( id * 7.3 + x * .6, y * 1.6 - uTime * ( 1.2 + .5 * h( vec2( id, 1. ) ) ) ) ) * .65 + n( vec2( id * 3.1 + x * 2., y * 6. - uTime * 3.2 ) ) * .35;
-        float pulse = pow( .5 + .5 * sin( y * 1.7 - uTime * 2.1 + id * .35 ), 6. );
-        float wob = ( n( vec2( id * 9., y * 3.4 - uTime * 2.4 ) ) - .5 ) * .10;
-        float fil = exp( - pow( ( x - wob ) / .07, 2. ) ) + .6 * exp( - pow( ( x - .45 + wob * 1.7 ) / .045, 2. ) ) + .6 * exp( - pow( ( x + .42 + wob * 1.3 ) / .045, 2. ) );
-        vec3 col = vec3( .012, .225, .185 ) * ( .40 + 1.5 * fl * fl + .5 * pulse ) * ( .75 + .25 * tube );
-        float axis = pow( f, 34. ) * 2.6 + pow( f, 7. ) * .22;           // narrow plasma beam behind the glass
-        col += vec3( .30, 1.10, 1.0 ) * axis * ( .55 + .9 * n( vec2( a * 2., y * 1.1 - uTime * .9 ) ) );
-        col += vec3( .35, 1.2, 1.1 ) * 1.1 * pow( .5 + .5 * sin( y * 2.1 - uTime * 1.6 ), 90. ) * ( .4 + .6 * f );
-        col += vec3( .16, 1., .88 ) * fil * ( .14 + 2.1 * fl * fl + .9 * pulse );
-        col += vec3( .5, .8, .8 ) * .20 * exp( - pow( ( x + .55 ) / .10, 2. ) );
-        col *= gap;
-        gl_FragColor = vec4( col * ( .55 + .6 * f ), 1. );
+        vec3 o = vec3( vP.x + 5.6, vP.y, vP.z - 34.3 ), d = - normalize( vV );
+        float f = clamp( abs( dot( normalize( vN ), - d ) ), 0., 1. );
+        vec3 deep = vec3( .006, .115, .088 ), teal = vec3( .025, .92, .70 ), hot = vec3( .42, 1.30, 1.12 );
+        vec3 col = deep * ( .35 + .5 * f );
+        // nested shells of plasma: follow the ray through the glass so they shift against each other
+        float px = length( fwidth( vP ) ), A = max( dot( d.xz, d.xz ), 1e-4 ), B = dot( o.xz, d.xz );
+        for ( int i = 0; i < 4; i ++ ) {
+          float R = .97 - .21 * float( i ), D = B * B - A * ( dot( o.xz, o.xz ) - R * R );
+          if ( D < 0. ) continue;
+          for ( int s = 0; s < 2; s ++ ) {
+            vec3 p = o + d * ( - B + ( s == 0 ? - 1. : 1. ) * sqrt( max( D, 0. ) ) ) / A;
+            float a = atan( p.x, p.z ) / 6.28318, k = a * ( 46. - 8. * float( i ) ), id = floor( k ) + 31. * float( i ), x = fract( k ) - .5;
+            float w = px * ( 46. - 8. * float( i ) ) / ( 6.28318 * R );
+            float sp = 1.1 + 1.6 * h( vec2( id, 3. ) ), br = h( vec2( id, 9. ) );
+            float run = n( vec2( id * 7.3, p.y * 2.2 - uTime * sp ) ), fine = n( vec2( id * 3.7, p.y * 15. - uTime * sp * 3. ) );
+            float line = smoothstep( .20 + w, .05, abs( x ) ) * ( .15 + br * br * 1.5 );
+            float ring = pow( clamp( .5 + .5 * cos( p.y * 6.28318 * ( 2.1 + .55 * float( i ) ) + float( i ) * 1.7 ), 1e-3, 1. ), 46. );
+            float wq = ( fract( p.y * .16 - uTime * .11 + float( i ) * .21 ) - .5 ) / .035, wave = exp( - wq * wq );
+            float fade = ( s == 0 ? 1. : .5 ) * ( 1. - .12 * float( i ) );
+            col += fade * ( teal * line * ( .04 + 1.35 * run * run * run + .55 * fine * run ) + teal * ring * .20 + mix( teal, hot, .5 ) * wave * ( .25 + .5 * run ) );
+          }
+        }
+        // the beam on the axis, seen at its closest approach to the ray
+        float miss = abs( o.x * d.z - o.z * d.x ) / sqrt( A );
+        float flick = .8 + .35 * n( vec2( 4., vP.y * 2.6 - uTime * 4. ) );
+        col += ( hot * 3.0 * exp( - miss * miss / .003 ) + teal * 1.5 * exp( - miss / .16 ) + teal * .10 * exp( - miss / .5 ) ) * flick;
+        // glass: a lit edge and two soft vertical highlights
+        col += teal * .35 * pow( max( 1. - f, 1e-4 ), 2.5 );
+        float ga = atan( o.x, o.z ); col += vec3( .9, .8, .62 ) * .16 * pow( clamp( .5 + .5 * cos( ga * 6. + .8 ), 1e-3, 1. ), 60. );
+        gl_FragColor = vec4( clamp( col, 0., 12. ), 1. );
       }`,
   })
 }
@@ -223,5 +236,21 @@ export function forcefieldMaterial() {
       void main() {
         float w = pow( .5 + .5 * sin( vUv.y * 60. + sin( vUv.x * 13. + uTime * .6 ) * 2. - uTime * 1.3 ), 14. );
         gl_FragColor = vec4( vec3( .08, .32, 1. ) * ( .005 + .010 * w ), 1. ); }`,
+  })
+}
+
+// Glowing air around the reactor: brightness follows how close the line of sight passes the axis.
+export function hazeMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: { uTime: shared.uTime }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 vP; void main() { vec4 w = modelMatrix * vec4( position, 1. ); vP = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: `varying vec3 vP; uniform float uTime;
+      void main() {
+        vec3 d = normalize( vP - cameraPosition ); vec2 o = cameraPosition.xz - vec2( -5.6, 34.3 );
+        float A = max( dot( d.xz, d.xz ), 1e-4 ), m = abs( o.x * d.z - o.y * d.x ) / sqrt( A );
+        float y = cameraPosition.y - d.y * dot( o, d.xz ) / A;
+        float e = smoothstep( 3.2, .9, m ); e *= e;
+        e *= smoothstep( -.2, 2.2, y ) * smoothstep( 9.6, 6.5, y );
+        gl_FragColor = vec4( vec3( .012, .24, .19 ) * e * ( .9 + .1 * sin( uTime * 1.7 ) ), 1. ); }`,
   })
 }

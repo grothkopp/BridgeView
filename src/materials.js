@@ -44,6 +44,8 @@ const table = () => ({
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
+  liner: { c: [0.10, 0.092, 0.085], m: 0, r: 0.6, fs: 1, env: 0.3 },
+  cockglass: { c: [0.006, 0.008, 0.010], m: 0, r: 0.04, op: 0.62 },
   counter: { c: [0.040, 0.037, 0.038], m: 0, r: 0.09, map: T.stone, env: 0.6 },
   wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
   tint: { e: [0, 0, 0], s: 1 },
@@ -220,6 +222,8 @@ export function material(name, room, lightMap) {
       side: THREE.DoubleSide, lightMap: lightMap ?? null, envMapIntensity: d.env ?? 1,
     }
     if (d.map) o.map = d.map
+    if (d.fs) o.side = THREE.FrontSide
+    if (d.op) { o.transparent = true; o.opacity = d.op; o.depthWrite = false }
     if (d.rm) o.roughnessMap = d.rm
     if (d.nm) { o.normalMap = d.nm; o.normalScale = new THREE.Vector2(d.ns, d.ns) }
     if (d.e) o.emissive = new THREE.Color().setRGB(...d.e)

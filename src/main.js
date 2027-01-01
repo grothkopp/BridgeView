@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, Effect, SMAAEffect, SMAAPreset } from 'postprocessing'
 import { loadTextures, material, shared } from './materials.js'
 import { makeSky } from './sky.js'
-import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial } from './screens.js'
+import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial, hazeMaterial } from './screens.js'
 import { FloorMirror } from './reflector.js'
 import { Player } from './player.js'
 import { Sound } from './audio.js'
@@ -44,7 +44,7 @@ function makeRoom(name, info) {
   }
 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-const special = { rear: null, front: frontMaterial(), core: coreMaterial(), forcefield: forcefieldMaterial() }
+const special = { rear: null, front: frontMaterial(), core: coreMaterial(), forcefield: forcefieldMaterial(), haze: hazeMaterial() }
 
 async function loadRoom(name) {
   const room = makeRoom(name, meta[name])
@@ -92,6 +92,11 @@ async function loadRoom(name) {
     const l = room.nodes[`door_${d.name}_l`], r = room.nodes[`door_${d.name}_r`], g = new THREE.Group()
     if (l) g.add(l); if (r) g.add(r)                 // leaves show from either side
     scene.add(g); doors.push({ ...d, l, r, g, open: 0, want: 0 })
+  }
+  if (name === 'engine') {
+    const haze = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 9, 48, 1, true), special.haze)
+    haze.position.set(-5.6, 4.6, 34.3); haze.renderOrder = 22
+    room.group.add(haze)
   }
   scene.add(room.group)
   rooms[name] = room
@@ -166,6 +171,8 @@ const bc = new Effect('Curve', `
     // the tone mapper bleaches bright lamplight: give warm tones their gold back
     float gold = smoothstep( .02, .10, i.r - i.b ) * smoothstep( .30, .85, l );
     c = mix( c, c * vec3( 1.06, .99, .87 ), gold );
+    float teal = smoothstep( .05, .22, i.g - i.r ) * smoothstep( -.10, .02, i.g - i.b );       // and teal its green
+    c = mix( c, c * vec3( .62, 1.02, .94 ), teal );
     o = vec4( clamp( c, 0., 1. ), i.a );
   }`)
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
