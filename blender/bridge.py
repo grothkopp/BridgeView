@@ -2,7 +2,7 @@ import random
 from scene import *
 
 PZ = .32                      # command platform height above the deck
-CEIL = lambda y: 4.0 + .13 * np.maximum(y, -4.5) + .016 * np.maximum(y, 0) ** 2
+CEIL = lambda y: 4.0 + .13 * np.maximum(y, -4.5) + .036 * np.maximum(y, 0) ** 2
 
 
 def P3(xy, z):
@@ -38,19 +38,17 @@ def chair(room, x, y, z, yaw=0):
                      (-.385, .52), (-.41, .34)], [.06, .06, .16, .16, .10, .09, .09, .10, .16, .16], 8)
     back = []
     back.append((up(pillow(shell, .085, .0, .035)), 'leather'))
-    back.append((rear(pillow(shell, .030, .0, .028)), 'leather'))
-    back.append((rear(pillow(offset(shell, -.050), .078, .014, .040, rings=9)), 'bronze'))
+    back.append((rear(pillow(shell, .040, .0, .034)), 'steel'))
+    back.append((rear(pillow(offset(shell, -.035), .110, .030, .075, rings=10)), 'steel'))
     path = np.column_stack([resample(shell, .03, True), np.zeros(len(resample(shell, .03, True)))])
     piping = sweep(ring_xy(0, 0, 0, .010, .010, 10)[:, :2], path, up=(0, 0, 1), closed=True)
     back.append((up(piping), 'champagne'))
     for sx in (-1, 1):                    # three brushed panels: two dark joints down the shell
         t = np.linspace(.10, .80, 18)
-        q = np.column_stack([np.full(18, sx * .115), t, np.full(18, .0925)])
+        q = np.column_stack([np.full(18, sx * .115), t, np.full(18, .134)])
         back.append((rear(sweep(ring_xy(0, 0, 0, .0025, .006, 8)[:, :2], q, up=(0, 0, 1))), 'rubber'))
-    hc = rounded([(-.15, .80), (.15, .80), (.13, .925), (-.13, .925)], .035, 5)
-    back.append((rear(pillow(hc, .020, .004, .010).move(z=.080)), 'champagne'))
     # quilted centre, bolsters, headrest
-    for y0, y1, w0, w1 in ((.03, .235, .175, .205), (.245, .45, .207, .215), (.46, .665, .213, .175)):
+    for y0, y1, w0, w1 in ((.03, .425, .175, .218), (.432, .70, .218, .172)):
         ctr = rounded([(-w0, y0), (w0, y0), (w1, y1), (-w1, y1)], .035, 5)
         back.append((up(pillow(ctr, .055, .026, .028).move(0, 0, .075)), 'leather'))
     for s in (-1, 1):
@@ -70,6 +68,7 @@ def chair(room, x, y, z, yaw=0):
         g = rbox(.06, .14, .006, .002, 1).rot('x', -3).move(s * .435, .24, .660)
         add(g, 'blackglass')
     for m, mat, lm in parts:
+        m.V[:, :2] *= 1.10
         room.add(m.rot('z', yaw).move(x, y, z), mat, lm=lm)
     room.disc(x, y, .46)
 
@@ -500,10 +499,10 @@ def build():
         slant = lambda e: .10 * np.sign(e) * min(1, abs(e) / 2)
         g = .075
         lows.append(rounded([(a + g + slant(a), zl0), (b - g + slant(b), zl0), (b - g - slant(b) * .6, zl1), (a + g - slant(a) * .6, zl1)], .09, 6))
-    wb, wt = math.radians(57.5) * RR, math.radians(67.5) * RR
-    zb, zt = s_of_z(2.385), s_of_z(4.40)
+    wb, wt = math.radians(60.5) * RR, math.radians(70.0) * RR
+    zb, zt = s_of_z(2.36), s_of_z(4.43)
     big = rounded([(-wb, zb), (0, zb), (wb, zb), (wt, zt - .42), (wt - .42, zt), (0, zt + .05), (-wt + .42, zt), (-wt, zt - .42)],
-                  [.55, 0, .55, .45, .45, 0, .45, .45], 10)
+                  [.62, 0, .62, .55, .55, 0, .55, .55], 12)
     outer = [(-al, 0), (al, 0), (al, S[-1]), (-al, S[-1])]
     R.add(plate(outer, lows + [big], FM, cell=.16, depth=0).orient_to((0, 0, 2)), 'ivory', lm=1.1)
     for h in lows:
@@ -528,8 +527,20 @@ def build():
             lp = n2
         dp = depth
     rim(R, FM, big, .085, .055, 'champagne', step=.07)
-    channel(R, FM, offset(big, .155), .055)
-    rim(R, FM, offset(big, .235), .05, .035, 'champagne', step=.07)
+    # the light follows sides and top only; below the glass runs a plain metal sill
+    a = resample(offset(big, .165), .05, True)
+    a = np.roll(a, -int(np.argmin(np.abs(a[:, 0]) + 9 * (a[:, 1] > zb + .5))), 0)
+    a = a[a[:, 1] > zb + .02]
+    P_ = FM(a, 0); N_ = (FM(a, 1e-3) - P_) / 1e-3
+    for (w0, w1, h_), mt in (((-.030, .030, .012), 'glow'), ((-.062, -.032, .034), 'champagne'), ((.032, .062, .034), 'champagne')):
+        R.add(sweep(rounded([(w0, -.012), (w1, -.012), (w1, h_), (w0, h_)], [0, 0, .008, .008], 3), P_, normals=N_), mt, lm=.25 if mt == 'glow' else .7)
+    a = a[(a[:, 1] < zt - .30)]
+    for sd in (-1, 1):                               # second, softer line down the inside of the frame
+        b_ = resample(big, .05, True); b_ = b_[(b_[:, 0] * sd > 0) & (b_[:, 1] > zb + .30) & (b_[:, 1] < zt - .30)]
+        b_ = b_[np.argsort(b_[:, 1])] - A([sd * .012, 0])
+        P_ = FM(b_, -.06); I_ = FM(b_ - A([sd * .01, 0]), -.06) - P_
+        strip(R, P_, .035, up=I_.mean(0) / np.linalg.norm(I_.mean(0)), mat='glowsoft')
+    rim(R, FM, offset(big, .262), .05, .035, 'champagne', step=.07)
     R.front = [[float(v) for v in p] for p in FM(resample(offset(big, -.10), .15, True), -.30)]
     m = plate(offset(big, .0), (), lambda q, d: FM(q, d - .30), cell=.25).orient_to((0, 0, 2))
     lo, hi = m.UV.reshape(-1, 2).min(0), m.UV.reshape(-1, 2).max(0)

@@ -27,12 +27,12 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.72, 0.665, 0.605], m: 0.46, r: 0.38 },
+  ivory: { c: [0.72, 0.655, 0.585], m: 0.66, r: 0.34, rm: T.brR, nm: T.brN, ns: 0.03 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
-  champagne: { c: [0.55, 0.535, 0.51], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
-  steel: { c: [0.42, 0.44, 0.47], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
+  champagne: { c: [0.62, 0.575, 0.52], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
+  steel: { c: [0.46, 0.475, 0.49], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
-  bronze: { c: [0.36, 0.325, 0.29], m: 1, r: 0.28, rm: T.brR, nm: T.brN, ns: 0.14 },
+  bronze: { c: [0.27, 0.262, 0.25], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
   stone: { c: [0.33, 0.33, 0.345], m: 0, r: 0.12, map: T.stone, rm: T.stoneR, planar: 1 },
   deck: { c: [0.36, 0.36, 0.37], m: 0, r: 0.14, map: T.deck, rm: T.deckR, planar: 1 },
@@ -178,9 +178,9 @@ const stripLook = (m) => {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vX; varying float vFar;')
       .replace('#include <color_fragment>', `
         float x = abs( vX ), w = fwidth( vX );
-        float core = exp( - pow( x / .62, 4. ) );
-        vec3 prof = mix( vec3( .64, .275, .05 ), vec3( 1.45, 1.43, 1.32 ), core );
-        diffuseColor.rgb *= mix( prof, vec3( 1.05, .92, .82 ), smoothstep( .7, 2.5, w ) );
+        float core = exp( - pow( x / .52, 3. ) );
+        vec3 prof = mix( vec3( .70, .31, .06 ), vec3( 1.40, 1.24, .92 ), core );
+        diffuseColor.rgb *= mix( prof, vec3( 1.02, .82, .60 ), smoothstep( .7, 2.5, w ) );
         diffuseColor.rgb *= mix( 1., .4, smoothstep( .8, 3., w ) );       // thinner than a pixel: calm it down
         diffuseColor.rgb *= mix( 1., .30, smoothstep( 9., 32., vFar ) );`)
   }
