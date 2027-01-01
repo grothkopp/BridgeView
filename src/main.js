@@ -274,11 +274,15 @@ function tick(dt) {
   player.update(dt); doorsUpdate(dt); chairUpdate(dt)
   player.camera(camera); player.animate(captain); camera.updateMatrixWorld()
   visibility(); sky.update(time)
-  draw()
+  draw(dt)
 }
-function draw() {
+let plane = 0, clarity = 1                     // level the mirror lies on; fades out and in when the captain changes level
+function draw(dt = Infinity) {
   renderer.info.reset()
-  mirror.render(renderer, scene, camera, player.z > 0.24 ? 0.32 : 0)
+  const want = player.z > 0.24 ? 0.32 : 0
+  if (want !== plane) { clarity -= dt * 7; if (clarity <= 0) { plane = want; clarity = 0 } }
+  if (want === plane) clarity = Math.min(1, clarity + dt * 4)
+  mirror.render(renderer, scene, camera, plane, clarity)
   composer.render()
 }
 
@@ -337,7 +341,7 @@ async function setScreen(which, source) {
   return t
 }
 window.bridge = {
-  setScreen, player, rooms, doors, renderer, camera, scene, shared, tone, bloom, bc, grade, THREE,
+  setScreen, player, rooms, doors, renderer, camera, scene, shared, tone, bloom, bc, grade, grain, THREE,
   go: (n) => player.place(...ROOMS[n].spawn),
   /** fixed camera for comparisons: ship coordinates, look-at target, vertical fov */
   shot(pos, target, fov = 45, { body = false, open = [] } = {}) {
