@@ -198,16 +198,16 @@ export function coreMaterial() {
         float f = abs( dot( normalize( vN ), normalize( vV ) ) );
         float k = a * 26. / 6.28318, id = floor( k ), x = ( fract( k ) - .5 ) * 2.;     // glass tubes side by side
         float y = vP.y, tube = sqrt( max( 0., 1. - x * x ) );
-        float gap = .42 + .58 * smoothstep( 1., .70, abs( x ) );
+        float gap = .68 + .32 * smoothstep( 1., .70, abs( x ) );
         float fl = n( vec2( id * 7.3 + x * .6, y * 1.6 - uTime * ( 1.2 + .5 * h( vec2( id, 1. ) ) ) ) ) * .65 + n( vec2( id * 3.1 + x * 2., y * 6. - uTime * 3.2 ) ) * .35;
         float pulse = pow( .5 + .5 * sin( y * 1.7 - uTime * 2.1 + id * .35 ), 6. );
         float wob = ( n( vec2( id * 9., y * 3.4 - uTime * 2.4 ) ) - .5 ) * .10;
-        float fil = exp( - pow( ( x - wob ) / .16, 2. ) );
-        vec3 col = vec3( .012, .225, .185 ) * ( .40 + 1.5 * fl * fl + .5 * pulse ) * ( .45 + .55 * tube );
+        float fil = exp( - pow( ( x - wob ) / .07, 2. ) ) + .6 * exp( - pow( ( x - .45 + wob * 1.7 ) / .045, 2. ) ) + .6 * exp( - pow( ( x + .42 + wob * 1.3 ) / .045, 2. ) );
+        vec3 col = vec3( .012, .225, .185 ) * ( .40 + 1.5 * fl * fl + .5 * pulse ) * ( .75 + .25 * tube );
         float axis = pow( f, 34. ) * 2.6 + pow( f, 7. ) * .22;           // narrow plasma beam behind the glass
         col += vec3( .30, 1.10, 1.0 ) * axis * ( .55 + .9 * n( vec2( a * 2., y * 1.1 - uTime * .9 ) ) );
         col += vec3( .35, 1.2, 1.1 ) * 1.1 * pow( .5 + .5 * sin( y * 2.1 - uTime * 1.6 ), 90. ) * ( .4 + .6 * f );
-        col += vec3( .16, 1., .88 ) * fil * ( .12 + 1.5 * fl * fl + .7 * pulse );
+        col += vec3( .16, 1., .88 ) * fil * ( .14 + 2.1 * fl * fl + .9 * pulse );
         col += vec3( .5, .8, .8 ) * .20 * exp( - pow( ( x + .55 ) / .10, 2. ) );
         col *= gap;
         gl_FragColor = vec4( col * ( .55 + .6 * f ), 1. );

@@ -154,7 +154,7 @@ const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloat
 composer.addPass(new RenderPass(scene, camera))
 const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.55, luminanceThreshold: 1.9, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
 const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
-const grade = new HueSaturationEffect({ saturation: 0.17 })
+const grade = new HueSaturationEffect({ saturation: 0.14 })
 // filmic S-curve on luminance: contrast without crushing or tinting the shadows
 const bc = new Effect('Curve', `
   float sc( float x ) { x = clamp( x, 0., 1. ); float a = pow( x, 1.85 ), b = pow( 1. - x, 1.85 ); return a / ( a + b ); }
@@ -165,14 +165,14 @@ const bc = new Effect('Curve', `
     c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, .35 + .65 * smoothstep( .0, .16, l ) );
     // the tone mapper bleaches bright lamplight: give warm tones their gold back
     float gold = smoothstep( .02, .10, i.r - i.b ) * smoothstep( .30, .85, l );
-    c = mix( c, c * vec3( 1.09, .985, .83 ), gold );
+    c = mix( c, c * vec3( 1.06, .99, .87 ), gold );
     o = vec4( clamp( c, 0., 1. ), i.a );
   }`)
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
 const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false }); grain.blendMode.opacity.value = 0.055
 composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig))
 composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain))
-renderer.toneMappingExposure = 1.42
+renderer.toneMappingExposure = 1.5
 
 let dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.6), W = 0, H = 0
 if (Q.has('dpr')) dpr = +Q.get('dpr')
