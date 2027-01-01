@@ -70,7 +70,7 @@ const table = () => ({
 
 export const shared = {
   uTime: { value: 0 },
-  uRefl: { value: null },
+  uRefl: { value: null }, uRefl2: { value: null },
   uReflMat: { value: new THREE.Matrix4() },
   uReflY: { value: 0 },
   uReflOn: { value: 1 },
@@ -129,16 +129,8 @@ const LIGHT = /* glsl */`
     vec4 rp = uReflMat * vec4( vWPos, 1. );
     vec2 ruv = rp.xy / rp.w;
     float rr = mix( roughness, material.roughness, .4 );
-    // many taps down a fine level: coarse levels turn slanted light lines into rows of dots
-    float lod = clamp( max( rr * 7. - .4, log2( .036 * rr * float( textureSize( uRefl, 0 ).y ) + 1e-4 ) ), 0., 6. );
-    vec3 acc = vec3( 0. ); float ws = 0.;
-    float jit = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5;
-    for ( int i = -6; i <= 6; i ++ ) {
-      float k = ( float( i ) + jit ) / 6.5;
-      float w = exp( - 2.2 * k * k );
-      acc += min( textureLod( uRefl, ruv + vec2( ( i & 1 ) == 0 ? -.008 * rr : .008 * rr, k * rr * .24 ), lod ).rgb, vec3( 14. ) ) * w; ws += w;
-    }
-    vec3 plan = acc / ws;
+    // both copies are blurred beforehand, so nothing here can shimmer while the captain moves
+    vec3 plan = mix( texture2D( uRefl, ruv ).rgb, texture2D( uRefl2, ruv ).rgb, smoothstep( .07, .26, rr ) );
     float on = uReflOn * ( 1. - smoothstep( .03, .07, abs( vWPos.y - uReflY ) ) );
     ibl = mix( ibl, plan, on );
   #endif
@@ -151,13 +143,13 @@ const LIGHT = /* glsl */`
 export function patch(mat, room, { planar = false, before } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, room.env, { uTime: shared.uTime })
-    if (planar) Object.assign(s.uniforms, { uRefl: shared.uRefl, uReflMat: shared.uReflMat, uReflY: shared.uReflY, uReflOn: shared.uReflOn })
+    if (planar) Object.assign(s.uniforms, { uRefl: shared.uRefl, uRefl2: shared.uRefl2, uReflMat: shared.uReflMat, uReflY: shared.uReflY, uReflOn: shared.uReflOn })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = ( modelMatrix * vec4( transformed, 1. ) ).xyz;')
     const env = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
       'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
       'reflectVec = boxProject( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ) );')
-    s.fragmentShader = (planar ? '#define PLANAR\nuniform sampler2D uRefl; uniform mat4 uReflMat; uniform float uReflY; uniform float uReflOn;\n' : '')
+    s.fragmentShader = (planar ? '#define PLANAR\nuniform sampler2D uRefl, uRefl2; uniform mat4 uReflMat; uniform float uReflY; uniform float uReflOn;\n' : '')
       + s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uTime;\n' + ENV_FN)
         .replace('#include <envmap_physical_pars_fragment>', env)
