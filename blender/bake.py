@@ -5,27 +5,6 @@ import time
 import bpy
 import numpy as np
 
-RANGE = 12.0
-
-
-def dilate(img, mask, n=6):
-    img, mask = img.copy(), mask.copy()
-    for _ in range(n):
-        acc = np.zeros_like(img); cnt = np.zeros(mask.shape, 'f4')
-        for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, -1), (1, -1), (-1, 1)):
-            s = np.roll(mask, (dy, dx), (0, 1))
-            acc += np.roll(img, (dy, dx), (0, 1)) * s[..., None]
-            cnt += s
-        new = ~mask & (cnt > 0)
-        img[new] = acc[new] / cnt[new][:, None]
-        mask |= new
-    return img, mask
-
-
-def denoise(px, res):
-    """Run Open Image Denoise over the atlas through a throwaway scene."""
-    return px
-
 
 def run(rooms, objs, out, cycles, samples, only=None):
     s = cycles(samples)

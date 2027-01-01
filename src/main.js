@@ -1,10 +1,10 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
-import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, BrightnessContrastEffect } from 'postprocessing'
-import { loadTextures, material, shared, glowInReflection } from './materials.js'
+import { EffectComposer, RenderPass, EffectPass, BloomEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect, NoiseEffect, BlendFunction, HueSaturationEffect, Effect, SMAAEffect, SMAAPreset } from 'postprocessing'
+import { loadTextures, material, shared } from './materials.js'
 import { makeSky } from './sky.js'
-import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial } from './screens.js'
+import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial, hazeMaterial } from './screens.js'
 import { FloorMirror } from './reflector.js'
 import { Player } from './player.js'
 import { Sound } from './audio.js'
@@ -20,7 +20,7 @@ renderer.info.autoReset = false
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(68, 1, 0.04, 400)
 camera.layers.enable(1)                       // layer 1: captain, kept out of mirrors
-const sky = makeSky()
+const sky = makeSky(renderer, touch ? 2048 : 4096)
 scene.add(sky.mesh)
 const mirror = new FloorMirror()
 const clock = { t: performance.now(), getDelta() { const n = performance.now(), d = (n - this.t) / 1000; this.t = n; return d } }
@@ -44,13 +44,13 @@ function makeRoom(name, info) {
   }
 }
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-const special = { rear: null, front: frontMaterial(), core: coreMaterial(), forcefield: forcefieldMaterial() }
+const special = { rear: null, front: frontMaterial(), core: coreMaterial(), forcefield: forcefieldMaterial(), haze: hazeMaterial() }
 
 async function loadRoom(name) {
   const room = makeRoom(name, meta[name])
   const [gltf, lm] = await Promise.all([
     loader.loadAsync(`./ship/${name}.glb`),
-    name === 'captain' ? null : new THREE.TextureLoader().loadAsync(`./ship/${name}.webp`),
+    name === 'captain' ? null : new THREE.TextureLoader().loadAsync(`./ship/${name}${touch ? '_s' : ''}.webp`),
   ])
   if (lm) {
     lm.flipY = false; lm.channel = 1; lm.colorSpace = THREE.SRGBColorSpace; lm.anisotropy = 4
@@ -93,6 +93,11 @@ async function loadRoom(name) {
     if (l) g.add(l); if (r) g.add(r)                 // leaves show from either side
     scene.add(g); doors.push({ ...d, l, r, g, open: 0, want: 0 })
   }
+  if (name === 'engine') {
+    const haze = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 9, 48, 1, true), special.haze)
+    haze.position.set(-5.6, 4.6, 34.3); haze.renderOrder = 22
+    room.group.add(haze)
+  }
   scene.add(room.group)
   rooms[name] = room
   return room
@@ -106,7 +111,7 @@ const ship = {
     if (y < -7 || !meta.bridge) return 0
     const r = Math.hypot(x, y - 2.1)
     if (Math.abs(x) > 5.4) return 0
-    return y > -1.2 || r < 5.85 ? 0.32 : r < 6.25 ? 0.16 : 0
+    return y > -1.2 || r < 6.72 ? 0.32 : r < 7.17 ? 0.16 : 0
   },
   _c: null,
   walls(x, y) {
@@ -131,10 +136,11 @@ const pmrem = new THREE.PMREMGenerator(renderer)
 const cubeRT = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
 const cubeCam = new THREE.CubeCamera(0.05, 300, cubeRT)
 
-function capture(room, passes = 2) {
+function capture(room, passes = 3) {
   const vis = Object.values(rooms).map((r) => [r, r.group.visible])
   for (const [r] of vis) r.group.visible = r === room || (room.name === 'bridge' && r.name === 'corridor')
-  shared.uReflOn.value = 0; glowInReflection(true)
+  shared.uReflOn.value = 0
+  const yaw = sky.uniforms.uYaw.value; sky.face(room.name)
   const oldFront = special.frontMesh?.visible
   for (let i = 0; i < passes; i++) {
     cubeCam.position.copy(room.probe)
@@ -144,7 +150,8 @@ function capture(room, passes = 2) {
     room.rt?.dispose(); room.rt = rt
   }
   if (special.frontMesh) special.frontMesh.visible = oldFront
-  room.captured = true; glowInReflection(false)
+  sky.uniforms.uYaw.value = yaw
+  room.captured = true
   shared.uReflOn.value = 1
   for (const [r, v] of vis) r.group.visible = v
 }
@@ -152,14 +159,29 @@ function capture(room, passes = 2) {
 // ----------------------------------------------------------------- image
 const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType, multisampling: touch ? 2 : 4 })
 composer.addPass(new RenderPass(scene, camera))
-const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.34, luminanceThreshold: 1.4, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
+const bloom = new BloomEffect({ mipmapBlur: true, intensity: 0.55, luminanceThreshold: 1.9, luminanceSmoothing: 0.5, radius: 0.72, levels: 7 })
 const tone = new ToneMappingEffect({ mode: ToneMappingMode.AGX })
-const grade = new HueSaturationEffect({ saturation: 0.17 })
-const bc = new BrightnessContrastEffect({ brightness: 0.012, contrast: 0.25 })
+const grade = new HueSaturationEffect({ saturation: 0.14 })
+// filmic S-curve on luminance: contrast without crushing or tinting the shadows
+const bc = new Effect('Curve', `
+  float sc( float x ) { x = clamp( x, 0., 1. ); float a = pow( x, 1.85 ), b = pow( 1. - x, 1.85 ); return a / ( a + b ); }
+  void mainImage( const in vec4 i, const in vec2 uv, out vec4 o ) {
+    float l = max( dot( i.rgb, vec3( .3, .59, .11 ) ), 1e-4 );
+    vec3 pc = vec3( sc( i.r ), sc( i.g ), sc( i.b ) ), lm = i.rgb * sc( l ) / l;
+    vec3 c = mix( lm, pc, .45 );
+    c = mix( vec3( dot( c, vec3( .3, .59, .11 ) ) ), c, .35 + .65 * smoothstep( .0, .16, l ) );
+    // the tone mapper bleaches bright lamplight: give warm tones their gold back
+    float gold = smoothstep( .02, .10, i.r - i.b ) * smoothstep( .30, .85, l );
+    c = mix( c, c * vec3( 1.06, .99, .87 ), gold );
+    float teal = smoothstep( .05, .22, i.g - i.r ) * smoothstep( -.10, .02, i.g - i.b );       // and teal its green
+    c = mix( c, c * vec3( .62, 1.02, .94 ), teal );
+    o = vec4( clamp( c, 0., 1. ), i.a );
+  }`)
 const vig = new VignetteEffect({ offset: 0.28, darkness: 0.42 })
 const grain = new NoiseEffect({ blendFunction: BlendFunction.OVERLAY, premultiply: false }); grain.blendMode.opacity.value = 0.055
-composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig, grain))
-renderer.toneMappingExposure = 0.82
+composer.addPass(new EffectPass(camera, bloom, tone, bc, grade, vig))
+composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: SMAAPreset.MEDIUM }), grain))
+renderer.toneMappingExposure = 1.5
 
 let dpr = Math.min(devicePixelRatio || 1, touch ? 1.25 : 1.6), W = 0, H = 0
 if (Q.has('dpr')) dpr = +Q.get('dpr')
@@ -167,7 +189,7 @@ function resize() {
   W = innerWidth; H = innerHeight
   renderer.setPixelRatio(dpr); composer.setSize(W, H)
   camera.aspect = W / H
-  camera.fov = W > H ? 62 : 78
+  camera.fov = W > H ? 65 : 78
   if (Q.has('fov')) camera.fov = +Q.get('fov')
   camera.updateProjectionMatrix()
   mirror.setSize(W * dpr, H * dpr)
@@ -178,12 +200,14 @@ addEventListener('resize', resize)
 let zone = '', t0 = 0, frames = 0, acc = 0, placeT = 0, paused = false, time = 0
 function visibility() {
   const z = zoneOf(player.x, player.y), show = new Set([z])
+  sky.face(z)
   if (z === 'bridge') { show.add('corridor'); show.add('ready') }   // its door frame closes the gap beside the bronze doors
   if (z === 'corridor') show.add('bridge')
   for (const d of doors) if (d.open > 0.004) { const [a, b] = LINK[d.name]; if (show.has(a) || show.has(b)) { show.add(a); show.add(b) } }
   if (show.has('corridor')) show.add('bridge')
   // walking through a doorway: keep both sides
   for (const n in rooms) rooms[n].group.visible = n === 'captain' || show.has(n)
+  if (rooms.deck?.nodes.hull) rooms.deck.nodes.hull.visible = z === 'deck'
   for (const d of doors) d.g.visible = LINK[d.name].some((n) => show.has(n))
   for (const n of show) if (rooms[n] && !rooms[n].captured) capture(rooms[n])
   if (rooms.captain && rooms[z]?.rt && rooms.captain.from !== z) {
@@ -254,9 +278,7 @@ function tick(dt) {
 }
 function draw() {
   renderer.info.reset()
-  glowInReflection(true)
   mirror.render(renderer, scene, camera, player.z > 0.24 ? 0.32 : 0)
-  glowInReflection(false)
   composer.render()
 }
 

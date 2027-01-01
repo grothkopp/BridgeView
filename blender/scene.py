@@ -4,23 +4,28 @@ import random
 import numpy as np
 from kit import *
 
-WARM = (1.0, .66, .35)
+WARM = (1.0, .76, .50)
 CYAN = (.10, .85, .80)
 
 # name: (base colour, metallic, roughness, emission colour, emission strength)
 MATS = {
-    'ivory':     ((.70, .635, .555), 0, .42, None, 0),
-    'champagne': ((.60, .47, .34), 1, .30, None, 0),
-    'steel':     ((.42, .36, .30), 1, .34, None, 0),
-    'darkmetal': ((.13, .115, .10), 1, .38, None, 0),
-    'gold':      ((.83, .56, .25), 1, .24, None, 0),
-    'stone':     ((.165, .155, .148), 0, .20, None, 0),
-    'deck':      ((.185, .172, .160), 0, .22, None, 0),
+    'ivory':     ((.70, .66, .61), 0, .40, None, 0),
+    'champagne': ((.64, .56, .47), 1, .28, None, 0),
+    'steel':     ((.50, .475, .45), 1, .32, None, 0),
+    'darkmetal': ((.15, .142, .135), 1, .36, None, 0),
+    'bronze':    ((.30, .235, .185), 1, .32, None, 0),
+    'liner':     ((.10, .095, .09), 0, .6, None, 0),
+    'cockglass': ((0, 0, 0), 0, 1, None, 0),
+    'brass':     ((.62, .42, .19), 1, .32, None, 0),
+    'gold':      ((.83, .59, .30), 1, .24, None, 0),
+    'stone':     ((.25, .24, .235), 0, .20, None, 0),
+    'deck':      ((.24, .23, .22), 0, .22, None, 0),
     'marble':    ((.55, .48, .405), 0, .22, None, 0),
     'leather':   ((.66, .585, .47), 0, .42, None, 0),
     'blackglass': ((.012, .013, .015), 0, .08, None, 0),
     'counter':   ((.045, .042, .042), 0, .14, None, 0),
     'wood':      ((.115, .058, .032), 0, .36, None, 0),
+    'tint':      ((0, 0, 0), 0, 1, None, 0),
     'rubber':    ((.03, .03, .03), 0, .7, None, 0),
     'grate':     ((.16, .14, .12), 1, .5, None, 0),
     'paint':     ((.8, .8, .8), 0, .55, None, 0),     # tinted by vertex colour
@@ -28,15 +33,15 @@ MATS = {
     'hullgreen': ((.022, .070, .045), 0, .22, None, 0),
     'leaf':      ((.075, .20, .035), 0, .45, None, 0),
     'glow':      ((1, .8, .6), 0, 1, WARM, 9.0),
-    'glowsoft':  ((1, .8, .6), 0, 1, WARM, 3.2),
+    'glowsoft':  ((1, .8, .6), 0, 1, WARM, 2.6),
     'spot':      ((1, .9, .8), 0, 1, (1.0, .74, .45), 26.0),
     'shade':     ((1, .8, .6), 0, 1, (1.0, .62, .28), 4.0),
-    'cyan':      ((.2, .9, .9), 0, 1, CYAN, 5.0),
-    'red':       ((.9, .1, .1), 0, 1, (1.0, .05, .03), 6.0),
-    'core':      ((.2, .9, .9), 0, 1, (.05, .82, .70), 5.0),
+    'cyan':      ((.2, .9, .9), 0, 1, CYAN, 90.0),
+    'red':       ((.9, .1, .1), 0, 1, (1.0, .05, .03), 150.0),
+    'core':      ((.2, .9, .9), 0, 1, (.05, .82, .70), 20.0),
     'screen':    ((.02, .02, .02), 0, .1, (.10, .42, .40), .55),
     'desk':      ((.02, .02, .02), 0, .1, (.08, .32, .30), .12),
-    'leatherdark': ((.035, .032, .030), 0, .42, None, 0),
+    'leatherdark': ((.080, .066, .056), 0, .42, None, 0),
     'carpet':    ((.055, .075, .060), 0, .95, None, 0),
     'pearl':     ((.74, .71, .66), 0, .22, None, 0),
     'uniform':   ((1, 1, 1), 0, .82, None, 0),
@@ -46,6 +51,7 @@ MATS = {
     'glowamber': ((1, .5, .1), 0, 1, (1.0, .42, .07), 5.0),
     'blueglow':  ((.2, .5, 1), 0, 1, (.10, .38, 1.0), 6.0),
     'forcefield': ((0, 0, 0), 0, 1, None, 0),
+    'clear':     ((0, 0, 0), 0, 1, None, 0),
     'rear':      ((.02, .02, .02), 0, .1, (.05, .30, .48), 1.0),
 }
 
@@ -58,11 +64,20 @@ class Room:
         self.circles = []
         self.floors = []      # (kind, params, z)
         self.probes = []
+        self.blockers = []        # shells that only exist while baking, against light leaks
         self.node = ''
 
     def add(self, m, mat, lm=1.0, col=None, uv0=None, node=None):
         if isinstance(m, (list, tuple)):
             m = join(m)
+        if uv0 is None and mat in ('glow', 'glowsoft') and len(m.F):
+            w = m.UV[..., 1]                      # -1..1 across the diffuser
+            if m.strip:
+                per = w.max(); hw = max(per / 4 - .01, .004)
+                x = (w - per / 2 - hw) / hw
+            else:
+                x = 2 * (w - w.min()) / max(np.ptp(w), 1e-6) - 1
+            uv0 = np.stack([m.UV[..., 0], np.clip(x, -1.5, 1.5)], 2)
         self.parts.append(dict(m=m, mat=mat, lm=lm, col=col, uv0=uv0,
                                node=self.node if node is None else node))
         return m
@@ -197,25 +212,37 @@ def pillow(outline, t=.08, puff=.03, edge=.03, rings=6, seg=.03):
     """Upholstered pad lying in the xy plane, back at z=0."""
     L = resample(outline, seg, True)
     c = L.mean(0)
+    top = offset(L, -edge)
+    # crown: the height follows the distance to the seam, not the distance to a centre point
+    def dist(q):
+        a, b = top, np.roll(top, -1, 0)
+        ab = b - a
+        k = np.clip(((q[:, None] - a) * ab).sum(2) / ((ab * ab).sum(1) + 1e-12), 0, 1)
+        return np.linalg.norm(q[:, None] - (a + ab * k[..., None]), axis=2).min(1)
+    span = min(np.ptp(top, axis=0)) * .5
+    def fmap(q, d):
+        s = np.clip(dist(q) / span, 0, 1)
+        return np.column_stack([q, t + puff * s * s * (3 - 2 * s) + d])
+    cell = max(seg, span * 2 / 14)
+    crown = plate(top, fmap=fmap, cell=cell).orient_to((c[0], c[1], 9))
+    rim = resample(top, cell, True)      # same points as the crown's edge, so the seam stays closed
     P = []
-    for k in np.linspace(0.02, 1, rings):
-        rad = 1 - k * k
-        P.append(np.column_stack([c + (offset(L, -edge) - c) * k, np.full(len(L), t + puff * rad)]))
-    for a in np.linspace(0, math.pi / 2, 4)[1:]:
-        P.append(np.column_stack([offset(L, -edge * (1 - math.sin(a))), np.full(len(L), t - edge * (1 - math.cos(a)))]))
-    P.append(np.column_stack([L, np.full(len(L), edge * .5)]))
-    P.append(np.column_stack([offset(L, -edge * .5), np.zeros(len(L))]))
-    return grid(np.stack(P, 1), closed_u=True).orient_to((c[0], c[1], 9))
+    full = offset(rim, edge)
+    for a in np.linspace(0, math.pi / 2, 5):
+        P.append(np.column_stack([rim + (full - rim) * math.sin(a), np.full(len(rim), t - edge * (1 - math.cos(a)))]))
+    P.append(np.column_stack([full, np.full(len(rim), edge * .5)]))
+    P.append(np.column_stack([rim + (full - rim) * .5, np.zeros(len(rim))]))
+    return weld(join([crown, grid(np.stack(P, 1), closed_u=True).orient_to((c[0], c[1], 9))]))
 
 
 def book_row(room, x, y, z, length, rnd, axis=0, depth=.17, col=None):
     """Upright books along an axis (0: x, 1: y)."""
-    pal = [(.10, .055, .04), (.05, .07, .06), (.28, .17, .10), (.45, .36, .26), (.17, .05, .04),
-           (.06, .06, .08), (.50, .40, .22), (.12, .10, .09), (.33, .29, .24)]
+    pal = [(.26, .035, .030), (.035, .11, .075), (.42, .20, .07), (.72, .60, .42), (.34, .07, .035),
+           (.030, .055, .16), (.62, .42, .12), (.16, .09, .05), (.60, .52, .42), (.05, .14, .17)]
     p = 0
     while p < length:
         w = rnd.uniform(.022, .045)
-        h = rnd.uniform(.19, .27)
+        h = rnd.uniform(.17, .285)
         b = rbox(w * .96, depth * rnd.uniform(.85, 1), h, .005, 2)
         if rnd.random() < .12:
             b = b.rot('y', rnd.uniform(3, 8))
@@ -229,7 +256,7 @@ def book_row(room, x, y, z, length, rnd, axis=0, depth=.17, col=None):
 def book_stack(room, x, y, z, rnd, n=3):
     for i in range(n):
         h = rnd.uniform(.03, .05)
-        c = rnd.choice([(.12, .07, .05), (.42, .34, .25), (.08, .08, .07)])
+        c = rnd.choice([(.30, .045, .035), (.62, .50, .34), (.035, .10, .08), (.04, .06, .17), (.50, .28, .08)])
         a = rnd.uniform(-12, 12)
         room.add(rbox(.2, .28, h, .006, 2).rot('z', a).move(x, y, z), 'paint', lm=1.8, col=c)
         room.add(rbox(.185, .272, h * .74, .003, 1).rot('z', a).move(x + .01, y, z + h * .13), 'paint', lm=1,
@@ -282,8 +309,8 @@ def pothos(room, x, y, z, rnd, stems=14, drop=.9, spread=.35, size=.075, out=(0,
                 b = rnd.uniform(0, TAU)
                 s = size * rnd.uniform(.7, 1.25)
                 lv.append(place_leaf(leaf(s * 1.45, s * .55, .4), c[k], b, rnd.uniform(-1.2, -.1), rnd.uniform(-.5, .5)))
-    room.add(lv, 'leaf', lm=.7)
-    room.add(st, 'leaf', lm=.3)
+    room.add(lv, 'leaf', lm=.3)
+    room.add(st, 'leaf', lm=.1)
 
 
 def bush(room, x, y, z, rnd, n=90, h=.38, r=.3, size=.06):
@@ -299,8 +326,17 @@ def bush(room, x, y, z, rnd, n=90, h=.38, r=.3, size=.06):
                 s = size * rnd.uniform(.7, 1.3)
                 lv.append(place_leaf(leaf(s * 1.9, s * .36, .45), c[k], a - math.pi / 2 + sd * rnd.uniform(.5, 1.3),
                                      rnd.uniform(-.2, .7)))
-    room.add(lv, 'leaf', lm=.7)
-    room.add(st, 'leaf', lm=.3)
+    room.add(lv, 'leaf', lm=.3)
+    room.add(st, 'leaf', lm=.1)
+
+
+def planter(room, x, y, z, rnd, r=.19, h=.46, crown=.95, spread=.52, n=190, mat='champagne'):
+    """Floor pot with a full plant."""
+    pr = [(0, 0), (r * .72, 0), (r * .78, .015), (r, h - .03), (r, h), (r * .9, h), (r * .88, h - .05), (0, h - .05)]
+    room.add(lathe(A(pr), (x, y), step=.03).move(z=z).orient_out(), mat, lm=1.4)
+    bush(room, x, y, z + h - .06, rnd, n, crown, spread, .085)
+    bush(room, x, y, z + h - .06, rnd, n // 2, crown * .5, spread * .8, .075)
+    room.disc(x, y, r + .02)
 
 
 def vase(room, x, y, z, r=.15, mat='steel'):

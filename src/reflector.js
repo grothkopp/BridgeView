@@ -7,7 +7,7 @@ BLACK.needsUpdate = true
 
 export class FloorMirror {
   constructor() {
-    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, samples: 0 })
+    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, samples: matchMedia('(pointer: coarse)').matches ? 0 : 4 })
     this.cam = new THREE.PerspectiveCamera()
     this.scale = 0.5
     shared.uRefl.value = this.rt.texture
@@ -38,12 +38,14 @@ export class FloorMirror {
     e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w
     c.projectionMatrixInverse.copy(P).invert()
     shared.uReflY.value = y
+    shared.uNear.value = .012
     shared.uReflOn.value = 0; shared.uRefl.value = BLACK
     const old = renderer.getRenderTarget()
     renderer.setRenderTarget(this.rt)
     renderer.clear()
     renderer.render(scene, c)
     renderer.setRenderTarget(old)
+    shared.uNear.value = 0
     shared.uReflOn.value = 1; shared.uRefl.value = this.rt.texture
   }
 }
