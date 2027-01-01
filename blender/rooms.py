@@ -1141,7 +1141,7 @@ def airlock():
     n = 5
     for i in range(n):                                   # heavy segments
         x0, x1 = xa + (xb - xa) * i / n, xa + (xb - xa) * (i + 1) / n
-        for xs, rr, mat in (((x0 + .10, x1 - .10), r, 'ivory'),):
+        for xs, rr, mat in (((x0 + .10, x1 - .10), r, 'steel'),):
             G = np.stack([np.column_stack([np.full(46, x), cy + ring(rr)[:, 0], ring(rr)[:, 1]]) for x in np.linspace(*xs, 5)], 0)
             R.add(grid(G).orient_to(((x0 + x1) / 2, cy, cz)), mat)
         for k in np.radians(np.arange(-120, 121, 30)):   # panel ribs
@@ -1489,6 +1489,7 @@ def shuttle(R, x, y, z, yaw):
           (1.4, 1.62, gz, 2.78), (2.6, 1.50, .77, 2.26), (3.7, 1.25, .87, 1.74), (4.5, .98, 1.0, 1.40), (4.85, .80, 1.10, 1.28)]
     S = A(st)
     xs = np.unique(np.concatenate([np.linspace(-4.3, -3.6, 8), np.linspace(-3.5, -.95, 17), np.linspace(-.95, .45, 10), np.linspace(.45, 4.0, 22), np.linspace(4.1, 4.85, 10)]))
+    from_spl_at = lambda x_, k: smooth_interp(x_, S[:, 0], S[:, k])
     from_spl = lambda k: smooth_interp(xs, S[:, 0], S[:, k])
     hw, zb, zt = (from_spl(k) for k in (1, 2, 3))
     # faceted section: roof edge, shoulder, chine and belly, in units of half width and height
@@ -1534,6 +1535,12 @@ def shuttle(R, x, y, z, yaw):
 
     def surf(q, d):
         def at(x, t):
+            if True:                                 # the exact skin, not the mesh: glass needs even normals
+                x = np.clip(x, xs[0], xs[-1])
+                h_, b_, t_ = (from_spl_at(x, k) for k in (1, 2, 3))
+                c_ = b_ + (t_ - b_) * .42
+                up = rad(t) * np.sin(t)
+                return np.column_stack([x, h_ * rad(t) * np.cos(t), np.where(up > 0, c_ + (t_ - c_) * up, c_ + (c_ - b_) * up)])
             fi = np.clip(np.interp(x, xs, np.arange(len(xs))), 0, len(xs) - 1.001)
             fj = np.clip(np.mod(t, TAU) / TAU * n, 0, n - .001)
             i0, j0 = fi.astype(int), fj.astype(int)
@@ -1567,7 +1574,7 @@ def shuttle(R, x, y, z, yaw):
     sidep = np.column_stack([sidew[:, 0], math.pi - sidew[:, 1]])[::-1]
     sheet = [(xs[ic], t[j1] - TAU), (xs[-1], t[j1] - TAU), (xs[-1], t[j0]), (xs[ic], t[j0])]
     skin = lambda d: (lambda q, e: surf(q, e + d))
-    m_ = plate(sheet, [wind, sidew, sidep], skin(-.012), cell=.055)
+    m_ = plate(sheet, [wind, sidew, sidep], skin(-.012), cell=.045)
     put(m_.orient_out(), 'pearl')
     lin = plate([(xs[ic] + .42, -.75), (4.25, -.75), (4.25, math.pi + .75), (xs[ic] + .42, math.pi + .75)], [wind, sidew, sidep], skin(-.075), cell=.12)
     put(lin.orient_out().flip(), 'liner', .6)
@@ -1576,7 +1583,8 @@ def shuttle(R, x, y, z, yaw):
         ct = g_.V.mean(0)
         put(g_.orient_to(ct + (ct - A([ct[0] - .6, 0, 1.6])) * 9), 'cockglass', .1)
         Pw, Nw = fair(o, .006)
-        put(swp_n(rounded([(-.030, -.09), (.030, -.09), (.030, .018), (-.030, .018)], [0, 0, .010, .010], 3), Pw, Nw), 'champagne', .6)
+        put(swp_n(rounded([(-.052, -.06), (.040, -.06), (.040, .008), (-.052, .008)], [0, 0, .004, .004], 2), Pw, Nw), 'rubber', .4)     # gasket
+        put(swp_n(rounded([(-.030, -.09), (.030, -.09), (.030, .020), (-.030, .020)], [0, 0, .010, .010], 3), Pw, Nw), 'champagne', .6)
     # cockpit: floor, two seats, glare shield with displays, bulkhead lights
     put(rbox(3.0, 2.2, .04, .01, 1, (2.55, 0, .98)), 'darkmetal', .5)
     for sy in (-.48, .48):
@@ -1620,6 +1628,18 @@ def shuttle(R, x, y, z, yaw):
             put(swp_n(rounded([(-.016, -.05), (.016, -.05), (.016, .018), (-.016, .018)], [0, 0, .005, .005], 2), Pw, Nw), 'gold', .5)
             q = fl(np.column_stack([np.linspace(x0_ + .35, x1_ - .45, 16), np.full(16, th_(hl))]))
             put(tube(surf(q, .004), .020, 8), 'glowamber', .3)
+    for sd in (0, 1):                                # hull plating: joints, hatches, vents
+        fl = (lambda o: A(o)) if sd == 0 else (lambda o: np.column_stack([A(o)[:, 0], math.pi - A(o)[:, 1]])[::-1])
+        for o in ([(3.62, .30), (4.30, .30), (4.30, 1.02), (3.95, 1.02)], [(-3.35, .78), (-1.45, .78), (-1.45, 1.22), (-3.10, 1.22)], [(-2.55, .86), (-1.95, .86), (-1.95, 1.12), (-2.55, 1.12)]):
+            q = fl(resample(rounded(o, .05, 4), .05, True)); q = np.vstack([q, q[:1]])
+            put(tube(surf(q, -.011), .006, 6), 'rubber', .2)
+        for k_ in range(5):
+            q = fl(np.column_stack([np.linspace(-1.80 + k_ * .07, -1.86 + k_ * .07, 5), np.linspace(.88, 1.10, 5)]))
+            put(tube(surf(q, -.006), .011, 6), 'darkmetal', .3)
+        for hx, ht in ((3.75, .36), (4.18, .36), (4.18, .95), (-3.2, .84), (-1.52, .84), (-1.52, 1.16)):
+            q = fl([(hx, ht)])
+            p0, p1 = surf(q, -.012)[0], surf(q, .0)[0]
+            put(tube([p0, p1], .013, 10), 'steel', .3)
     for xq in (-2.75, -1.15, .62, 1.62):             # panel joints over the back
         q = np.column_stack([np.full(40, xq), np.linspace(.95 if -1.2 < xq < .7 else .62, math.pi - .62, 40)])
         put(tube(surf(q, -.010), .008, 6), 'rubber', .2)

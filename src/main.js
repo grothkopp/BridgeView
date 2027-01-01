@@ -111,7 +111,7 @@ const ship = {
     if (y < -7 || !meta.bridge) return 0
     const r = Math.hypot(x, y - 2.1)
     if (Math.abs(x) > 5.4) return 0
-    return y > -1.2 || r < 5.85 ? 0.32 : r < 6.25 ? 0.16 : 0
+    return y > -1.2 || r < 6.72 ? 0.32 : r < 7.17 ? 0.16 : 0
   },
   _c: null,
   walls(x, y) {

@@ -221,7 +221,7 @@ def build():
     z = PZ
 
     # ------------------------------------------------------------- floors
-    edge_c, r1, r2 = 2.1, 5.85, 6.25          # aft step arcs
+    edge_c, r1, r2 = 2.1, 6.72, 7.17          # aft step arcs
     R.floors = [('arc', edge_c, r1, r2, PZ)]
     flat = lambda r0, r1, col=None, a0=0, a1=360: lathe([(r0, z), (r1, z)], a0=a0, a1=a1, step=.1).orient_to((0, 0, 9))
     P = plate(arc(0, 0, 1.441, 0, 360, .06)[:-1], cell=.2)
@@ -252,8 +252,8 @@ def build():
         # nosing, lit riser, toe
         nose = rounded([(-.03, -.10), (.03, -.10), (.03, .012), (-.03, .012)], [0, 0, .01, .01], 3)
         q = P3(p, zt - .03)
-        R.add(sweep(rounded([(-.030, -.055), (.033, -.055), (.033, .014), (-.030, .014)], [0, 0, .012, .008], 3), q, normals=n), mat, lm=1.2)
-        R.add(sweep([(-.026, -.02), (.026, -.02), (.026, .002), (-.026, .002)], P3(p, zt - .082), normals=n), 'glow', lm=.25)
+        R.add(sweep(rounded([(-.030, -.036), (.033, -.036), (.033, .014), (-.030, .014)], [0, 0, .012, .008], 3), q, normals=n), mat, lm=1.2)
+        R.add(sweep(rounded([(-.026, -.02), (.026, -.02), (.026, .027), (-.026, .027)], [0, 0, .008, .008], 2), P3(p, zt - .088), normals=n), 'glow', lm=.25)
         R.add(sweep([(-.055, -.05), (.0, -.05), (.0, -.012), (-.055, -.012)], P3(p, zt - .108), normals=n), mat, lm=.6)
     step_edge(r1, PZ)
     step_edge(r2, PZ / 2)

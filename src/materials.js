@@ -27,10 +27,10 @@ export function loadTextures() {
 
 // colour (linear), metalness, roughness, extras. The roughness maps are centred on .5.
 const table = () => ({
-  ivory: { c: [0.71, 0.668, 0.615], m: 0.62, r: 0.34 },
+  ivory: { c: [0.70, 0.682, 0.655], m: 0.86, r: 0.33 },
   pearl: { c: [0.74, 0.71, 0.66], m: 0.0, r: 0.20, coat: 0.6, rm: T.peR },
   champagne: { c: [0.60, 0.57, 0.53], m: 1, r: 0.21, rm: T.brR, nm: T.brN, ns: 0.10 },
-  steel: { c: [0.46, 0.485, 0.52], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
+  steel: { c: [0.44, 0.485, 0.55], m: 1, r: 0.24, rm: T.brR, nm: T.brN, ns: 0.12 },
   darkmetal: { c: [0.15, 0.16, 0.17], m: 1, r: 0.36, rm: T.brR, nm: T.brN, ns: 0.12 },
   bronze: { c: [0.27, 0.262, 0.25], m: 1, r: 0.27, rm: T.brR, nm: T.brN, ns: 0.14 },
   gold: { c: [0.92, 0.65, 0.31], m: 1, r: 0.22, rm: T.brR },
@@ -45,7 +45,7 @@ const table = () => ({
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
   liner: { c: [0.10, 0.092, 0.085], m: 0, r: 0.6, fs: 1, env: 0.3 },
-  cockglass: { c: [0.006, 0.008, 0.010], m: 0, r: 0.04, op: 0.62 },
+  cockglass: { c: [0.006, 0.008, 0.010], m: 0, r: 0.10, op: 0.62 },
   counter: { c: [0.040, 0.037, 0.038], m: 0, r: 0.09, map: T.stone, env: 0.6 },
   wood: { c: [0.14, 0.076, 0.046], m: 0, r: 0.26, map: T.wood, coat: 0.5 },
   tint: { e: [0, 0, 0], s: 1 },
@@ -63,7 +63,7 @@ const table = () => ({
   spot: { e: [1, 0.74, 0.45], s: 26 },
   shade: { e: [1, 0.62, 0.28], s: 4 },
   cyan: { e: [0.08, 0.85, 0.80], s: 2.6 },
-  red: { e: [1, 0.03, 0.02], s: 2.2 },
+  red: { e: [1, 0.012, 0.010], s: 1.5 },
   glowamber: { e: [1, 0.42, 0.07], s: 5 },
   blueglow: { e: [0.1, 0.38, 1], s: 6 },
 })
@@ -131,10 +131,12 @@ const LIGHT = /* glsl */`
     float lod = clamp( 1.0 + rr * 9., 0., 6. );
     vec3 acc = vec3( 0. ); float ws = 0.;
     float jit = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( .06711056, .00583715 ) ) ) ) - .5;
-    for ( int i = -4; i <= 4; i ++ ) {
-      float k = ( float( i ) + jit ) / 4.;
+    vec2 tx = exp2( lod ) / vec2( textureSize( uRefl, 0 ) );        // half a texel of the blurred level, to and fro: no stair steps
+    for ( int i = -5; i <= 5; i ++ ) {
+      float k = ( float( i ) + jit ) / 5.;
+      vec2 wig = tx * vec2( ( i & 1 ) == 0 ? -.5 : .5, ( i & 2 ) == 0 ? -.5 : .5 );
       float w = exp( - 2.2 * k * k );
-      acc += min( textureLod( uRefl, ruv + vec2( 0., k * rr * .20 ), lod ).rgb, vec3( 14. ) ) * w; ws += w;
+      acc += min( textureLod( uRefl, ruv + wig + vec2( 0., k * rr * .20 ), lod ).rgb, vec3( 14. ) ) * w; ws += w;
     }
     vec3 plan = acc / ws;
     float on = uReflOn * ( 1. - smoothstep( .03, .07, abs( vWPos.y - uReflY ) ) );

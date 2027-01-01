@@ -7,7 +7,7 @@ BLACK.needsUpdate = true
 
 export class FloorMirror {
   constructor() {
-    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, samples: 0 })
+    this.rt = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, samples: matchMedia('(pointer: coarse)').matches ? 0 : 4 })
     this.cam = new THREE.PerspectiveCamera()
     this.scale = 0.5
     shared.uRefl.value = this.rt.texture
