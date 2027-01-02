@@ -43,6 +43,9 @@ const table = () => ({
   leatherdark: { c: [0.080, 0.066, 0.056], m: 0, r: 0.42, nm: T.leN, ns: 0.12 },
   uniform: { c: [1.5, 0.82, 1.35], m: 0, r: 0.84, nm: T.weN, ns: 0.55, vc: 1 },
   carpet: { c: [0.13, 0.175, 0.135], m: 0, r: 0.95, nm: T.caN, ns: 0.9 },
+  fabric: { c: [1.15, 1.1, 1.0], m: 0, r: 0.95, nm: T.caN, ns: 0.8, vc: 1 },
+  wax: { c: [0.80, 0.62, 0.42], m: 0, r: 0.5, e: [0.30, 0.13, 0.035] },
+  flame: { e: [1, 0.62, 0.24], s: 14 },
   blackglass: { c: [0.012, 0.013, 0.015], m: 0, r: 0.05 },
   liner: { c: [0.10, 0.092, 0.085], m: 0, r: 0.6, fs: 1, env: 0.3 },
   cockglass: { c: [0.006, 0.008, 0.010], m: 0, r: 0.10, op: 0.62 },
@@ -58,9 +61,9 @@ const table = () => ({
   hullgreen: { c: [0.035, 0.135, 0.085], m: 0, r: 0.18, coat: 0.6 },
   leaf: { c: [0.34, 0.80, 0.13], m: 0, r: 0.42, ds: 1, e: [0.020, 0.056, 0.007] },
   marking: { c: [0.80, 0.50, 0.12], m: 0, r: 0.35 },
-  glow: { e: [1, 0.755, 0.47], s: 9, strip: 1 },
-  glowsoft: { e: [1, 0.72, 0.42], s: 2.4, strip: 1 },
-  spot: { e: [1, 0.74, 0.45], s: 26 },
+  glow: { e: [1, 0.66, 0.33], s: 6, strip: 1 },
+  glowsoft: { e: [1, 0.64, 0.31], s: 1.9, strip: 1 },
+  spot: { e: [1, 0.70, 0.40], s: 17 },
   shade: { e: [1, 0.62, 0.28], s: 4 },
   cyan: { e: [0.08, 0.85, 0.80], s: 2.6 },
   red: { e: [1, 0.012, 0.010], s: 1.5 },
@@ -74,12 +77,19 @@ export const shared = {
   uReflMat: { value: new THREE.Matrix4() },
   uReflY: { value: 0 },
   uReflOn: { value: 1 },
+  uMood: { value: new THREE.Vector4(0.95, 0.36, 0.30, 0) },   // evening light: brightness, how fast it falls off into shadow, how golden
   uNear: { value: 0 },                          // lifts light strips off their frames in the mirror, whose depth is coarse
 }
 
 const ENV_FN = /* glsl */`
-uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uSlide;
+uniform vec4 uMood; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uSlide;
 varying vec3 vWPos; float gNear = 1.;
+float wearHash( vec3 p ) { p = fract( p * .3183 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float wearNoise( vec3 x ) {
+  vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3. - 2. * f );
+  return mix( mix( mix( wearHash( i ), wearHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( wearHash( i + vec3( 0, 1, 0 ) ), wearHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
+              mix( mix( wearHash( i + vec3( 0, 0, 1 ) ), wearHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( wearHash( i + vec3( 0, 1, 1 ) ), wearHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ), f.z );
+}
 vec3 boxProject( vec3 d ) {
   vec3 mn = uBoxMin, mx = uBoxMax, pr = uProbe;
   if ( uSlide > .5 ) { mn.z += vWPos.z - pr.z; mx.z += vWPos.z - pr.z; pr.z = vWPos.z; }
@@ -107,6 +117,9 @@ const LIGHT = /* glsl */`
       acc += q * w; ws += w;
     }
     lm = acc / ws * ${LM_RANGE.toFixed(1)};
+    float ll = dot( lm, vec3( .3, .59, .11 ) );
+    lm *= uMood.x * clamp( pow( ll / .8 + 1e-4, uMood.y ), .22, 1.5 );
+    lm *= mix( vec3( 1. ), mix( vec3( 1.10, .96, .66 ), vec3( 1.04, .98, .84 ), smoothstep( .2, 1.6, ll ) ), uMood.z );
   }
   irradiance += lm * PI;
 #endif
@@ -142,7 +155,7 @@ const LIGHT = /* glsl */`
 
 export function patch(mat, room, { planar = false, before } = {}) {
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, room.env, { uTime: shared.uTime })
+    Object.assign(s.uniforms, room.env, { uTime: shared.uTime, uMood: shared.uMood })
     if (planar) Object.assign(s.uniforms, { uRefl: shared.uRefl, uRefl2: shared.uRefl2, uReflMat: shared.uReflMat, uReflY: shared.uReflY, uReflOn: shared.uReflOn })
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = ( modelMatrix * vec4( transformed, 1. ) ).xyz;')
@@ -157,6 +170,10 @@ export function patch(mat, room, { planar = false, before } = {}) {
           #ifdef USE_ROUGHNESSMAP
             roughnessFactor *= 2. * texture2D( roughnessMap, vRoughnessMapUv ).g;
           #endif
+          // years of use: soft clouds of handling and polish in the surface
+          float wear = wearNoise( vWPos * 1.7 ) * .6 + wearNoise( vWPos * 5.3 + 7. ) * .4 - .5;
+          diffuseColor.rgb *= 1. + .18 * wear;
+          roughnessFactor *= 1. + .28 * wear;
           // tight bevels: widen the lobe by the normal's change inside the pixel
           vec3 nx = dFdx( vNormal ), ny = dFdy( vNormal );
           roughnessFactor = sqrt( sqrt( pow( roughnessFactor, 4. ) + min( .18, .35 * ( dot( nx, nx ) + dot( ny, ny ) ) ) ) );`)
