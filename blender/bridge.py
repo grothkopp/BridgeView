@@ -1,5 +1,6 @@
 import random
 from scene import *
+from home import *
 
 PZ = .32                      # command platform height above the deck
 CEIL = lambda y: 4.0 + .13 * np.maximum(y, -4.5) + .048 * np.maximum(y, 0) ** 2
@@ -315,7 +316,7 @@ def build():
     for sg in (0, 1):
         fl = (lambda s: s) if sg == 0 else (lambda s: W.length - s)
         s = fl(W.at(5.85, -4.75))
-        side_bay(R, F, s)
+        side_bay(R, F, s, desk=sg == 0)
         for y0 in (-2.62, -3.05):
             rib(R, F, fl(W.at(5.85, y0)), 1.45 if y0 > -3 else .0, 3.40)
         rib(R, F, fl(W.at(5.85, -6.45)), 0, 3.32)
@@ -443,6 +444,18 @@ def build():
     lamp(R, -2.47, -6.80, .745, .62, True)
     book_row(R, 1.62, -6.90, .745, .42, rnd)
     pothos(R, 2.36, -6.86, .78, rnd, 9, .42, .22, .055, (.04, .16), 30)
+    # what the watch left lying around
+    cup(R, 3.42, -2.90, zt, 30); candles(R, 4.22, -2.62, zt, 31)
+    cup(R, -5.06, yA + .10, z + 1.17, 120); candles(R, -5.10, yA + .84, z + 1.17, 33); pot(R, -5.14, yA - 1.06, z + 1.17, rnd, .07, CLAY, .17)
+    pot(R, 5.06, yA - .05, z + 1.17, rnd, .07, CREAM, .18); cup(R, 5.02, yA - .78, z + 1.17, 200); open_book(R, 5.10, yA + .52, z + 1.17, 78, NIGHT)
+    lamp(R, 5.96, yA - 1.08, 2.86, .62, True); lamp(R, -5.96, yA + 1.02 - .62, 2.86, .62, True)
+    candles(R, -.95, -6.84, .745, 35); pot(R, .95, -6.86, .745, rnd, .07, CREAM, .17); lamp(R, 2.06, -6.82, .745, .62, True)
+    # window seat in the port bay, where the watch sits down between shifts
+    from rooms import sofa, cushion, drape
+    sofa(R, [(-5.76, -5.80), (-5.76, -3.90)], (1, 0), back=.80)
+    cushion(R, -5.44, -5.48, .46, 82, (.07, .12, .27)); cushion(R, -5.42, -5.12, .46, 98, OCHRE, .40); cushion(R, -5.44, -4.12, .46, 99, GREEN)
+    drape(R, (-5.76, -4.60), (1, 0), .56, CREAM, (RUST, NIGHT), 41, back=.80)
+    drum(R, -4.72, -5.32, .34, .40); cup(R, -4.64, -5.20, .40, 15); pot(R, -4.82, -5.44, .40, rnd, .06, CREAM, .17); lamp(R, -4.66, -5.42, .40, .85)
     # floor plants in the aft corners
     for sg in (1, -1):
         planter(R, sg * 5.28, -6.28, 0, rnd)
@@ -685,22 +698,23 @@ def rib(R, F, s, z0, z1, w=.09, d=.075):
     strip(R, P + N * (d + .002), .030, up=N, mat='glowsoft')
 
 
-def side_bay(R, F, s):
+def side_bay(R, F, s, desk=True):
     """Framed wall bay with a small slanted console, used aft of the platform."""
     h = arch(1.75, 2.45, .7, s, .30, .10)
     rim(R, F, h, .07, .05, 'champagne', glow=(-.10, .045))
-    c = rounded([(.0, .72), (.16, .74), (.30, .82), (.06, 1.16), (0, 1.16)], [0, .05, .03, .03, 0], 4)
-    ss = np.linspace(s - .62, s + .62, 9)
-    G = np.stack([F(np.column_stack([ss, np.full(9, zz)]), dd) for dd, zz in c], 1)
-    R.add(join([grid(G, closed_v=True), fan(G[0]), fan(G[-1])]).orient_out(), 'champagne', lm=1.2)
-    for i, (a, b) in enumerate(((-.58, -.02), (.02, .58))):
-        x = np.linspace(s + a, s + b, 5)
-        t = np.linspace(0, 1, 3)
-        P = np.stack([F(np.column_stack([x, np.full(5, .845 + .285 * k)]), .292 - .215 * k) for k in t], 1)
-        to = F(A([[s, 1.7]]), 2)[0]
-        if np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) @ (to - P[0, 0]) < 0:
-            P = P[::-1]
-        screen(R, P, 4 + i * 3, toward=to)
+    if desk:
+        c = rounded([(.0, .72), (.16, .74), (.30, .82), (.06, 1.16), (0, 1.16)], [0, .05, .03, .03, 0], 4)
+        ss = np.linspace(s - .62, s + .62, 9)
+        G = np.stack([F(np.column_stack([ss, np.full(9, zz)]), dd) for dd, zz in c], 1)
+        R.add(join([grid(G, closed_v=True), fan(G[0]), fan(G[-1])]).orient_out(), 'champagne', lm=1.2)
+        for i, (a, b) in enumerate(((-.58, -.02), (.02, .58))):
+            x = np.linspace(s + a, s + b, 5)
+            t = np.linspace(0, 1, 3)
+            P = np.stack([F(np.column_stack([x, np.full(5, .845 + .285 * k)]), .292 - .215 * k) for k in t], 1)
+            to = F(A([[s, 1.7]]), 2)[0]
+            if np.cross(P[1, 0] - P[0, 0], P[0, 1] - P[0, 0]) @ (to - P[0, 0]) < 0:
+                P = P[::-1]
+            screen(R, P, 4 + i * 3, toward=to)
     rim(R, F, rrect(.95, .62, .10, s, 1.86), .03, .02)
     x = np.linspace(s - .47, s + .47, 7)
     P = np.stack([F(np.column_stack([x, np.full(7, k)]), .006) for k in np.linspace(1.555, 2.165, 3)], 1)

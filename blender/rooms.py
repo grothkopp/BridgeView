@@ -9,6 +9,7 @@ Plan (x starboard, y bow):
 """
 import random
 from scene import *
+from home import *
 from bridge import channel_arch, seam, stool, rib, P3
 
 CX = 4.15
@@ -286,6 +287,8 @@ def corridor():
                 R.add(rbox(.22, .94, .045, .018, 3).move(t[0] - .0, t[1], .795), 'champagne', lm=1.2)
                 v0 = vase(R, t[0] + .02, t[1], .84, .075, rnd.choice(['steel', 'gold']))
                 bush(R, t[0] + .02, t[1], v0, rnd, 44, .32, .16, .045)
+                lamp(R, t[0] + .01, t[1] + .30, .84, .72)
+                book_stack(R, t[0] + .01, t[1] - .30, .84, rnd, 2)
             elif i % 4 == 0:
                 wall_screen(R, Fp, L - u, 1.62, .70, .46, (i * 7 + 2) % 12)
         R.add(cyl(.045, .012, (CX, Y0 - u, CH - .012), .004, 18), 'spot', lm=.2)
@@ -432,8 +435,14 @@ def ready():
     table(R, x1 - 1.75, -10.9, .45)
     cushion(R, x1 - .84, -12.05, .46, -84, (.10, .23, .15)); cushion(R, x1 - .84, -9.75, .46, -97, (.62, .33, .11))
     cushion(R, x1 - .82, -10.05, .46, -88, (.10, .23, .15), .34)
-    book_stack(R, x1 - 1.62, -11.05, .468, rnd, 2)
-    mug(R, x1 - 1.85, -10.8, .468, 30)
+    book_stack(R, x1 - 1.60, -11.08, .468, rnd, 2)
+    cup(R, x1 - 1.92, -10.76, .468, 30)
+    candles(R, x1 - 1.58, -10.70, .468, 3)
+    drape(R, (x1 - .55, -11.35), (-1, 0), .60, CREAM, (RUST, GREEN), 2)
+    floor_lamp(R, x1 - .62, -12.98)
+    rug(R, x1 - 1.9, -10.9, 1.15, cols=(WINE, CREAM, WINE, NIGHT, OCHRE, WINE))
+    px, py = wd(-13, 2.78); pot(R, px, py, .775, rnd, .06, CLAY, .17)
+    px, py = wd(2, 3.12); open_book(R, px, py, .776, -4)
     v = vase(R, -8.0, -13.35, 0, .24, 'darkmetal')
     bush(R, -8.0, -13.35, v, rnd, 150, .8, .5, .10)
     R.disc(-8.0, -13.35, .3)
@@ -524,6 +533,13 @@ def table(R, x, y, h, r=.42, top='counter'):
     R.disc(x, y, r * .95)
 
 
+def drape(R, p, face, w, base, bands, seed, back=.86, h=.44):
+    """Blanket thrown over the back of a sofa, down to the seat and over its front edge."""
+    f = A(face) / np.linalg.norm(face)
+    pr = [(-.085, .42), (-.095, .66), (-.085, back + .01), (.02, back + .058), (.12, back + .040), (.185, back - .16), (.235, h + .11), (.34, h + .060), (.55, h + .062), (.655, h + .030), (.682, h - .08), (.682, .24)]
+    throw(R, [(p[0] + f[0] * u, p[1] + f[1] * u, z) for u, z in pr], (-f[1], f[0], 0), w, base, bands, seed)
+
+
 def sofa(R, path, face, h=.44, back=.86, depth=.62, closed=False, glow=True):
     """Upholstered bench along a plan path. face: side the sitter looks to (sign via dot)."""
     p = resample(spline(path, .1) if len(path) > 2 else A(path), .1)
@@ -565,10 +581,10 @@ def cushion(R, x, y, z, yaw, col, s=.46):
     T = .088 * (np.maximum(0, (1 - U ** 4) * (1 - W ** 4))) ** .55 + .003
     for sg in (-1, 1):
         g = grid(np.stack([X, sg * T, Z], 2), maxlen=9).orient_to((0, sg * 9, 0))
-        R.add(g.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'paint', lm=1.5, col=col)
+        R.add(g.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'fabric', lm=1.5, col=col)
     e = np.vstack([np.column_stack([X[:, 0], Z[:, 0]]), np.column_stack([X[-1], Z[-1]])[1:], np.column_stack([X[:, -1], Z[:, -1]])[::-1][1:], np.column_stack([X[0], Z[0]])[::-1][1:-1]])
     m = tube(np.column_stack([e[:, 0], 0 * e[:, 0], e[:, 1]]), .0055, 6, closed=True, up=(0, 1, 0))
-    R.add(m.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'paint', lm=.6, col=tuple(.55 * c for c in col))
+    R.add(m.rot('x', -20).rot('z', yaw).move(x, y, z + s / 2 - .01), 'fabric', lm=.6, col=tuple(.55 * c for c in col))
 
 
 # --------------------------------------------------------------------- mess
@@ -642,15 +658,23 @@ def mess():
         bar_stool(R, x, -17.95)
     # lounge: curved benches along the windows and a booth ring
     sofa(R, arc(-6.0, -19.6, 2.75, -28, -152, .3), (1, 0))
-    table(R, -6.9, -18.6, .52, .46); table(R, -6.9, -20.7, .52, .46)
-    mug(R, -6.8, -18.5, .54, 60)
-    bowl(R, -6.95, -20.7, .54, .13)
+    rug(R, -6.72, -19.62, 1.75)
+    drum(R, -6.98, -19.62, .56, .42)
+    pot(R, -7.12, -19.42, .42, rnd, .085, CREAM, .22)
+    cup(R, -6.72, -19.42, .42, 60); cup(R, -6.80, -19.95, .42, 200)
+    candles(R, -7.16, -19.84, .42, 1); book_stack(R, -6.86, -19.68, .42, rnd, 2)
+    drape(R, (-6.0 - 2.75 * math.sin(math.radians(58)), -19.6 + 2.75 * math.cos(math.radians(58))), (math.sin(math.radians(58)), -math.cos(math.radians(58))), .66, CREAM, (RUST, GREEN), 4)
+    drape(R, (-2.6 + 1.55 * math.sin(math.radians(232)), -21.6 + 1.55 * math.cos(math.radians(232))), (-math.sin(math.radians(232)), -math.cos(math.radians(232))), .56, GREEN, (OCHRE, CREAM), 6)
+    for s_, k_ in ((-2.95, 0), (-2.05, 1)):
+        picture(R, F, F.at(s_, ya), 1.86, .66, .84, k_)
     sofa(R, arc(-2.6, -21.6, 1.55, 100, 260, .2), (0, 1))
     tub_chair(R, -5.55, -18.75, 100); tub_chair(R, -5.6, -20.55, 78)
     table(R, -2.6, -21.4, .70, .55)
     lamp(R, -2.6, -21.35, .718, .8, True)
+    cup(R, -2.28, -21.55, .718, 20); cup(R, -2.92, -21.18, .718, 150); candles(R, -2.50, -21.80, .718, 5); open_book(R, -2.95, -21.55, .718, 24)
+    lamp(R, -3.28, -16.98, .95, 1.0); pot(R, -2.72, -16.86, .95, rnd, .07, CLAY, .18); cup(R, -2.30, -17.16, .95, 75); candles(R, .72, -17.02, .95, 8)
     cushion(R, -3.05, -22.68, .46, 16, (.10, .23, .15)); cushion(R, -2.05, -22.72, .46, -14, (.62, .33, .11))
-    cushion(R, -8.28, -19.2, .46, 96, (.62, .33, .11)); cushion(R, -8.20, -20.3, .46, 80, (.10, .23, .15))
+    cushion(R, -8.28, -19.2, .46, 96, (.62, .33, .11)); cushion(R, -8.20, -20.3, .46, 80, GREEN); cushion(R, -8.05, -20.68, .46, 66, CREAM, .38); cushion(R, -7.15, -21.72, .46, 30, WINE); cushion(R, -3.62, -22.42, .46, 40, CREAM, .40)
     v = vase(R, -8.15, -16.6, 0, .26, 'darkmetal'); bush(R, -8.15, -16.6, v, rnd, 190, 1.15, .62, .11); R.disc(-8.15, -16.6, .35)
     v = vase(R, 1.5, -22.8, 0, .26, 'darkmetal'); bush(R, 1.5, -22.8, v, rnd, 190, 1.05, .6, .11); R.disc(1.5, -22.8, .35)
     s = F.at(-1.0, ya)
@@ -898,6 +922,11 @@ def deck():
     sofa(R, arc(cx, cy, .72, 0, 180, .12), (1, 0), back=.70)
     sofa(R, arc(cx, cy, .72, 180, 360, .12), (-1, 0), back=.70)
     R.add(cyl(.67, .05, (cx, cy, .66), .015, 80), 'champagne')
+    rug(R, cx, cy, 2.05, cols=(NIGHT, CREAM, NIGHT, RUST, OCHRE, NIGHT))
+    for a_, c_, s_ in ((-62, RUST, .44), (-40, CREAM, .38), (118, GREEN, .44), (200, OCHRE, .42)):
+        cushion(R, cx + 1.02 * math.sin(math.radians(a_)), cy + 1.02 * math.cos(math.radians(a_)), .46, -a_ + 180, c_, s_)
+    t_ = math.radians(-118); drape(R, (cx + .72 * math.sin(t_), cy + .72 * math.cos(t_)), (math.sin(t_), math.cos(t_)), .55, CREAM, (NIGHT, RUST), 9, back=.70)
+    lamp(R, cx - .40, cy + .22, .71, .9); candles(R, cx - .36, cy - .28, .71, 11); cup(R, cx + .30, cy - .40, .71, 50); book_stack(R, cx + .34, cy + .36, .71, rnd, 3)
     v = vase(R, cx, cy, .70, .20, 'steel'); bush(R, cx, cy, v, rnd, 170, .75, .5, .09)
     for a in (50, 130, 230, 310):
         x, y = cx + 4.3 * math.sin(math.radians(a)), cy + 4.3 * math.cos(math.radians(a))
@@ -1102,6 +1131,9 @@ def engine():
     R.wall(*arc(cx, cy, r - .34, 90 + ah + 1, 450 - ah - 1, .7))
     R.disc(cx, cy, 4.08)
     R.pivots = {'core': [cx, cy]}
+    rnd_ = random.Random(3)
+    for a_ in (30, 150, 210, 330):
+        planter(R, cx + 6.55 * math.sin(math.radians(a_)), cy + 6.55 * math.cos(math.radians(a_)), 0, rnd_)
     R.probes = [(cx + 5.6, cy, 1.7), (cx - 5.6, cy, 1.7)]
     R.bounds = [(cx - r, cy - r, 0, cx + r, cy + r, 8)] * 2
     return R
@@ -1279,7 +1311,7 @@ def hangar():
         P = np.stack([np.column_stack([X, np.full(5, YB + .3), np.full(5, z)]) for z in (4.5, 5.25)], 1)
         quad_screen(R, P, (i * 5) % 12, (0, -60, 5))
     Fbl = lambda q, d: Fb(q, d)
-    for s, cells in ((-2.0, (1, 4)), (-5.0, (7, 2)), (8.4, (3, 8))):
+    for s, cells in ((8.4, (3, 8)),):
         wall_console(R, Fbl, s, 1.9, cells, .78)
     wall_screen(R, Fbl, 8.4, 2.0, 1.9, .95, 9)
     for s in (-3.6, -.4, 10.4):
@@ -1362,6 +1394,13 @@ def hangar():
         for k in range(n):
             crate(R, x + rnd.uniform(-.15, .15) + (k % 2) * .1, y + (k % 2) * 1.0, .62 * (k // 2), rnd.uniform(-6, 6), rnd)
         R.box(x, y + .5, 1.3, 2.2)
+    sofa(R, [(-4.6, YB - .62), (-1.4, YB - .62)], (0, -1))          # waiting corner beside the door
+    rug(R, -3.0, YB - 2.1, 1.2, 1.9, cols=(GREEN, CREAM, GREEN, OCHRE, CREAM, RUST))
+    drum(R, -3.0, YB - 2.15, .46, .40); cup(R, -2.82, YB - 2.02, .40, 40); candles(R, -3.18, YB - 2.28, .40, 21); pot(R, -3.12, YB - 1.96, .40, rnd, .07, CLAY, .18)
+    picture(R, Fbl, -3.0, 1.75, 1.15, .80, 2)
+    drape(R, (-1.95, YB - .62), (0, -1), .60, CREAM, (GREEN, RUST), 23)
+    cushion(R, -4.2, YB - .92, .46, 4, OCHRE); cushion(R, -3.78, YB - .94, .46, -6, GREEN, .40)
+    floor_lamp(R, -5.1, YB - .85); planter(R, -.75, YB - .75, 0, rnd)
     hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly)
     shuttle(R, lx, ly, 0, 24)
     R.wall((X0 + .5, YB), (X0 + .5, YA + .9)); R.wall((X1 - .5, YB), (X1 - .5, YA + .9)); R.wall((X0, YA + .9), (X1, YA + .9))
