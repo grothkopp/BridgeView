@@ -97,23 +97,23 @@ export function makeSky(renderer, size = 4096) {
   const [tGround, tCloud] = paintPlanet(renderer, size, L)
   const uniforms = {
     tGround: { value: tGround }, tCloud: { value: tCloud }, uT1: { value: t1.divideScalar(cap) }, uT2: { value: t2.divideScalar(cap) }, uGlint: { value: g },
-    uC: { value: c }, uR: { value: R }, uSun: { value: sun }, uTime: { value: 0 }, uYaw: { value: 0 },
+    uC: { value: c }, uR: { value: R }, uSun: { value: sun }, uTime: { value: 0 }, uYaw: { value: 0 }, uOut: { value: 0 }, uLamp: { value: new THREE.Vector3(0, 1, 0) }, uTilt: { value: new THREE.Matrix3() },
     uGal: { value: dir(78 * D, 33 * D) }, uPl: { value: dir(-86 * D, 3.2 * D) },
   }
   const mat = new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide, depthWrite: false,
     vertexShader: /* glsl */`
-      varying vec3 vD; uniform float uYaw;
+      varying vec3 vD; uniform float uYaw; uniform mat3 uTilt;
       void main() {
         float c = cos( uYaw ), s = sin( uYaw );
-        vD = vec3( c * position.x + s * position.z, position.y, c * position.z - s * position.x );
+        vD = vec3( c * position.x + s * position.z, position.y, c * position.z - s * position.x ); vD = uTilt * vD;
         vec4 p = projectionMatrix * vec4( mat3( viewMatrix ) * position, 1. );
         gl_Position = p.xyww;
         gl_Position.z = p.w * .999999;
       }`,
     fragmentShader: /* glsl */`
       varying vec3 vD;
-      uniform vec3 uC, uSun, uGal, uPl; uniform float uR, uTime; 
+      uniform vec3 uC, uSun, uGal, uPl, uLamp; uniform float uR, uTime, uOut; 
       uniform sampler2D tGround, tCloud; uniform vec3 uT1, uT2, uGlint;
       float h1( vec3 p ) { p = fract( p * .3183099 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
       vec3 h3( vec3 p ) { return vec3( h1( p ), h1( p + 19.7 ), h1( p + 41.3 ) ); }
@@ -224,8 +224,13 @@ export function makeSky(renderer, size = 4096) {
           s = mix( s, cc, smoothstep( .02, .85, cl ) * .95 );
           float hz = pow( 1. - mu, 7. );
           s = mix( s, vec3( .025, .17, .66 ) * ( .25 + .9 * day ), clamp( hz * .62, 0., .8 ) );
+          s = mix( s, vec3( .085, .15, .25 ) * ( .15 + day ) + mix( vec3( dot( s, vec3( .3, .5, .2 ) ) ), s, .6 ) * .5, uOut * ( .42 + .35 * hz ) );         // more air between: seen from outside the ground is further off
           s += vec3( .16, .52, 1. ) * 1.7 * pow( 1. - mu, 34. ) * ( .3 + day );
           col = mix( col, s, edge );
+        }
+        if ( uOut > 0. ) {   // the sun itself, only seen from outside
+          float q = max( dot( d, uLamp ), 0. );
+          col += uOut * ( 1. - edge ) * ( vec3( 1., .80, .52 ) * ( 60. * smoothstep( .99988, .99994, q ) + 1.6 * pow( q, 2600. ) ) + vec3( 1., .52, .22 ) * ( .30 * pow( q, 90. ) + .075 * pow( q, 9. ) ) );
         }
         gl_FragColor = vec4( col, 1. );
       }`,
@@ -236,6 +241,15 @@ export function makeSky(renderer, size = 4096) {
   return {
     mesh, earth, clouds, sun, uniforms,
     // the shuttle bay looks out on the planet too: the sky is turned for that room only
+    // outside the planet lies straight below, so that its limb runs all the way round the ship
+    out(on, lamp) {
+      uniforms.uOut.value = on ? 1 : 0; uniforms.uTilt.value.identity()
+      if (!on) return
+      uniforms.uYaw.value = 0
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), c), m = new THREE.Matrix4().makeRotationFromQuaternion(q)
+      const turn = new THREE.Matrix4().makeRotationY(2.2)
+      uniforms.uTilt.value.setFromMatrix4(m.multiply(turn)); uniforms.uLamp.value.copy(lamp).applyMatrix3(uniforms.uTilt.value)
+    },
     face(room) { uniforms.uYaw.value = room === 'hangar' ? HANGAR_YAW : 0 },
     update(time) {
       uniforms.uTime.value = time

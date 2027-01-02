@@ -6,6 +6,8 @@ The starship *Agentic Excellence* as a walkable first-person world in the browse
 
 ![Bridge](docs/bridge.jpg)
 
+![The ship from outside](docs/outside.jpg)
+
 ## Controls
 
 | Input | Action |
@@ -15,6 +17,7 @@ The starship *Agentic Excellence* as a walkable first-person world in the browse
 | Shift | run |
 | E | sit down in the captain's chair, stand up |
 | M | deck plan, click a room to jump there |
+| V | the ship from outside: drag to turn, wheel or pinch to zoom, V again to go back on board |
 | T | sound on or off |
 | Touch | left thumb walks, right thumb looks |
 
@@ -54,6 +57,7 @@ Every push to `main` builds the site and publishes `dist/` to GitHub Pages.
 ## How it is made
 
 1. `blender/` builds every room from Python, without hand-made `.blend` files.
+   The outer hull is one implicit surface (`blender/hullform.py`); `blender/hull.py` meshes it, cuts the windows, dome and hangar gates at the places the rooms have inside, and `tools/livery.py` paints it.
 2. Cycles bakes the light of each room into a lightmap; `tools/lightmaps.py` removes the noise and packs it.
 3. `tools/pack-assets.mjs` compresses the geometry into `public/ship/`.
 4. three.js adds what depends on the viewer: reflections, screens, the planet, doors, bloom and tone mapping.
@@ -65,6 +69,14 @@ uv run --with numpy --with pillow --with scipy tools/textures.py
 blender -b -noaudio -P blender/build.py -- --rooms bridge,corridor,ready,mess,deck,engine,airlock,hangar,captain --samples 160 --bake --export --out assets-src
 uv run --with numpy --with pillow --with scipy tools/lightmaps.py assets-src
 npm run assets -- assets-src
+```
+
+The hull is built on its own:
+
+```sh
+blender -b --factory-startup -noaudio -P blender/hull.py -- --out assets-src --samples 64
+uv run --with numpy --with pillow --with scipy --with matplotlib python tools/livery.py
+node tools/pack-assets.mjs assets-src hull
 ```
 
 Name single rooms in `--rooms`, and as the second argument of the two pack steps, to rebuild only those.

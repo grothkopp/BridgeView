@@ -82,7 +82,7 @@ export const shared = {
 }
 
 const ENV_FN = /* glsl */`
-uniform vec4 uMood; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uSlide;
+uniform vec4 uMood; uniform float uCut; uniform vec3 uBoxMin; uniform vec3 uBoxMax; uniform vec3 uProbe; uniform float uSlide;
 varying vec3 vWPos; float gNear = 1.;
 float wearHash( vec3 p ) { p = fract( p * .3183 + .1 ); p *= 17.; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float wearNoise( vec3 x ) {
@@ -157,8 +157,8 @@ export function patch(mat, room, { planar = false, before } = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, room.env, { uTime: shared.uTime, uMood: shared.uMood })
     if (planar) Object.assign(s.uniforms, { uRefl: shared.uRefl, uRefl2: shared.uRefl2, uReflMat: shared.uReflMat, uReflY: shared.uReflY, uReflOn: shared.uReflOn })
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = ( modelMatrix * vec4( transformed, 1. ) ).xyz;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform vec3 uShift;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWPos = ( modelMatrix * vec4( transformed, 1. ) ).xyz - uShift;')
     const env = THREE.ShaderChunk.envmap_physical_pars_fragment.replace(
       'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
       'reflectVec = boxProject( transformDirectionByInverseViewMatrix( reflectVec, viewMatrix ) );')
@@ -166,6 +166,8 @@ export function patch(mat, room, { planar = false, before } = {}) {
       + s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uTime;\n' + ENV_FN)
         .replace('#include <envmap_physical_pars_fragment>', env)
+        // from outside the bridge is seen through the hull's own window: its bow wall and ceiling step aside
+        .replace('#include <map_fragment>', 'if ( uCut > .5 && ( vWPos.y > 3.9 || ( length( vWPos.xz ) > 5.5 && vWPos.z < 4. ) ) ) discard;\n#include <map_fragment>')
         .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness;
           #ifdef USE_ROUGHNESSMAP
             roughnessFactor *= 2. * texture2D( roughnessMap, vRoughnessMapUv ).g;
