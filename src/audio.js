@@ -30,6 +30,7 @@ export class Sound {
     s.connect(f).connect(g).connect(this.out); s.start(t, Math.random() * 3, dur + 0.05)
   }
   door(open) { this.burst(open ? 420 : 1500, open ? 1700 : 380, 0.5, 1.5, 1.4) }
+  lift(t) { this.burst(70, 190, t, 1.6, 1.1, 'lowpass'); this.burst(300, 520, t, 0.35, 5) }
   step(speed) { this.burst(900, 180, 0.09, 0.55 + Math.min(0.5, speed * 0.1), 0.8); this.burst(90, 55, 0.11, 0.9, 1, 'lowpass') }
   toggle() { if (!this.ctx) { this.start(); return true } const on = this.ctx.state !== 'suspended'; on ? this.ctx.suspend() : this.ctx.resume(); return !on }
 }

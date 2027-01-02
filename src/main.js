@@ -7,6 +7,7 @@ import { makeSky } from './sky.js'
 import { consoleMaterial, rearMaterial, frontMaterial, coreMaterial, forcefieldMaterial, hazeMaterial } from './screens.js'
 import { FloorMirror } from './reflector.js'
 import { Player } from './player.js'
+import { Hull, Orbit } from './hull.js'
 import { Sound } from './audio.js'
 import { ROOMS, CX, zoneOf, drawPlan, inside } from './plan.js'
 
@@ -27,9 +28,17 @@ const clock = { t: performance.now(), getDelta() { const n = performance.now(), 
 
 // ------------------------------------------------------------------ rooms
 const rooms = {}, doors = []
+// where the hull stands relative to a room: the deck is really up on the spine, and side windows
+// are screens fed by cameras on the skin, so the wing is shown from there
+const HULL_AT = {
+  deck: { at: [14, 1.6, -7.9], parts: ['body', 'wing', 'glass', 'plume', 'cover'] },
+  hangar: { at: [0, 0, 0], parts: ['body', 'wing'] },
+  mess: { at: [14.6, 56.4, -6.95], parts: ['wing'] },
+  ready: { at: [14.2, 65.1, -7.5], parts: ['wing'] },
+}
 let meta = {}, captain = null, chair = null
 const v3 = (p) => new THREE.Vector3(p[0], p[2], -p[1])
-const PROBE = { mess: [-2.6, -19.3, 1.6], hangar: [6.2, -56.5, 2.2], engine: [0.2, -34.3, 1.8], corridor: [CX, -28.05, 1.5], bridge: [0, -1.6, 2.0], deck: [9.2, -22.4, 1.7], captain: [0, 0, 1] }
+const PROBE = { mess: [-2.6, -19.3, 1.6], hangar: [5, -56.5, 2.2], engine: [0.2, -34.3, 1.8], corridor: [CX, -28.05, 1.5], bridge: [0, -1.6, 2.0], deck: [11.2, -22.4, 1.7], captain: [0, 0, 1] }
 
 function makeRoom(name, info) {
   const b = info.bounds?.[0] ?? [-9, -9, 0, 9, 9, 4], p = PROBE[name] ?? info.probes?.[0] ?? [0, 0, 1]
@@ -39,7 +48,7 @@ function makeRoom(name, info) {
     name, info, group: new THREE.Group(), lit: [], nodes: {}, captured: false, probe: v3(p),
     env: {
       uBoxMin: { value: new THREE.Vector3(b[0], b[2] - 0.02, -b[4]) }, uBoxMax: { value: new THREE.Vector3(b[3], b[5], -b[1]) },
-      uProbe: { value: v3(p) }, uSlide: { value: slide ? 1 : 0 },
+      uProbe: { value: v3(p) }, uSlide: { value: slide ? 1 : 0 }, uShift: { value: new THREE.Vector3() }, uCut: { value: 0 },
     },
   }
 }
@@ -104,7 +113,7 @@ async function loadRoom(name) {
 }
 
 // Doors live in the room that modelled them but open between two compartments.
-const LINK = { ready: ['bridge', 'ready'], mess: ['corridor', 'mess'], deck: ['corridor', 'deck'], engine: ['corridor', 'engine'], airlock: ['corridor', 'airlock'], hangar: ['corridor', 'hangar'] }
+const LINK = { ready: ['bridge', 'ready'], mess: ['corridor', 'mess'], deck: ['corridor', 'deck'], lift: ['deck', 'deck'], engine: ['corridor', 'engine'], airlock: ['corridor', 'airlock'], hangar: ['corridor', 'hangar'] }
 
 const ship = {
   floor(x, y) {
@@ -129,6 +138,7 @@ const ship = {
 }
 const player = new Player(ship, canvas)
 const sound = new Sound()
+const hull = new Hull(renderer, sky, touch), orbit = new Orbit(canvas)
 player.stepCb = (s) => sound.step(s)
 
 // ------------------------------------------------------------ room probes
@@ -140,7 +150,8 @@ function capture(room, passes = 3) {
   const vis = Object.values(rooms).map((r) => [r, r.group.visible])
   for (const [r] of vis) r.group.visible = r === room || (room.name === 'bridge' && r.name === 'corridor')
   shared.uReflOn.value = 0
-  const yaw = sky.uniforms.uYaw.value; sky.face(room.name)
+  const was = sky.uniforms.uOut.value; sky.out(false)
+  const yaw = sky.uniforms.uYaw.value, hv = hull.group.visible; sky.face(room.name); hull.group.visible = false
   const oldFront = special.frontMesh?.visible
   for (let i = 0; i < passes; i++) {
     cubeCam.position.copy(room.probe)
@@ -150,7 +161,7 @@ function capture(room, passes = 3) {
     room.rt?.dispose(); room.rt = rt
   }
   if (special.frontMesh) special.frontMesh.visible = oldFront
-  sky.uniforms.uYaw.value = yaw
+  sky.uniforms.uYaw.value = yaw; hull.group.visible = hv; if (was) sky.out(true, hull.u.uSunDir.value)
   room.captured = true
   shared.uReflOn.value = 1
   for (const [r, v] of vis) r.group.visible = v
@@ -189,7 +200,7 @@ function resize() {
   W = innerWidth; H = innerHeight
   renderer.setPixelRatio(dpr); composer.setSize(W, H)
   camera.aspect = W / H
-  camera.fov = W > H ? 65 : 78
+  camera.fov = orbit.on ? 38 : W > H ? 65 : 78
   if (Q.has('fov')) camera.fov = +Q.get('fov')
   camera.updateProjectionMatrix()
   mirror.setSize(W * dpr, H * dpr)
@@ -207,13 +218,15 @@ function visibility() {
   if (show.has('corridor')) show.add('bridge')
   // walking through a doorway: keep both sides
   for (const n in rooms) rooms[n].group.visible = n === 'captain' || show.has(n)
-  if (rooms.deck?.nodes.hull) rooms.deck.nodes.hull.visible = z === 'deck'
+  // the ship itself through the windows, except while the lift is still down
+  const at = z === 'deck' && !lift.level ? null : HULL_AT[z]
+  hull.show(at ? at.parts : null, at?.at)
   for (const d of doors) d.g.visible = LINK[d.name].some((n) => show.has(n))
   for (const n of show) if (rooms[n] && !rooms[n].captured) capture(rooms[n])
   if (rooms.captain && rooms[z]?.rt && rooms.captain.from !== z) {
     rooms.captain.from = z
     for (const m of rooms.captain.lit) { m.envMap = rooms[z].rt.texture; m.needsUpdate = !m.userData.on; m.userData.on = 1 }
-    for (const k in rooms.captain.env) rooms.captain.env[k].value = rooms[z].env[k].value
+    for (const k in rooms.captain.env) if (k !== 'uShift' && k !== 'uCut') rooms.captain.env[k].value = rooms[z].env[k].value
   }
   if (z !== zone) {
     zone = z
@@ -221,11 +234,66 @@ function visibility() {
   }
   if (placeT && time > placeT) { $('place').classList.remove('on'); placeT = 0 }
 }
+// ----------------------------------------------------------------- outside
+const OUT = { bridge: [0, 0, 0], hangar: [0, 0, 0], deck: HULL_AT.deck.at.map((v) => -v) }   // rooms seen through the ship's windows
+function outside(on = !orbit.on) {
+  if (on === orbit.on || !hull.env) return
+  orbit.on = on; orbit.t = 0; if (!on) sky.out(false)
+  for (const n in OUT) {
+    const r = rooms[n]; if (!r) continue
+    const a = on ? OUT[n] : [0, 0, 0]
+    r.group.position.copy(v3(a)); r.env.uShift.value.copy(r.group.position); r.env.uCut.value = on && n === 'bridge' ? 1 : 0
+  }
+  for (const k of ['ribs', 'cabin']) if (rooms.deck?.nodes[k]) rooms.deck.nodes[k].visible = !on
+  player.enabled = !on && started; player.keys.clear()
+  document.body.classList.toggle('out', on)
+  $('outbtn').textContent = on ? 'An Bord (V)' : 'Außenansicht (V)'
+  if (on) { document.exitPointerLock?.(); $('prompt').hidden = true; $('prompt').dataset.t = '' } else { camera.up.set(0, 1, 0); zone = ''; if (!touch && started) player.lock() }
+  camera.near = on ? 0.6 : 0.04; camera.far = on ? 700 : 400
+  resize()
+}
+function outsideTick(dt) {
+  orbit.update(dt, camera, keysOut); camera.updateMatrixWorld()
+  for (const n in rooms) rooms[n].group.visible = n in OUT
+  for (const d of doors) d.g.visible = false
+  hull.show('all'); sky.out(true, hull.u.uSunDir.value)
+  for (const n in OUT) if (rooms[n] && !rooms[n].captured) capture(rooms[n])
+  sky.update(time)
+  renderer.info.reset(); shared.uReflOn.value = 0
+  composer.render()
+}
+const keysOut = new Set()
+addEventListener('keydown', (e) => orbit.on && keysOut.add(e.code)); addEventListener('keyup', (e) => keysOut.delete(e.code)); addEventListener('blur', () => keysOut.clear())
+
+// The observation deck sits on the back of the ship, a lift ride above the corridor. The cabin never
+// really moves: its two doors exclude each other, and what lies behind them changes in between.
+const CABIN = [5.98, 8.5, -23.7, -21.1], RIDE = 2.6
+const lift = { level: 0, t: 0, in: false }
+function liftUpdate(dt) {
+  const { x, y } = player, on = zoneOf(x, y) === 'deck', cab = on && x < CABIN[1]
+  const well = cab && x > CABIN[0] + 0.45 && x < CABIN[1] - 0.4        // clear of both doors
+  if (!cab) { lift.in = false; lift.t = 0; lift.level = on ? 1 : 0 }      // it waits where the captain is
+  else if (well && !lift.in) { lift.in = true; lift.t = RIDE; if (player.enabled) sound.lift?.(RIDE) }
+  if (lift.t > 0) { const was = lift.t; lift.t = Math.max(0, lift.t - dt); if (was > RIDE / 2 && lift.t <= RIDE / 2) lift.level ^= 1 }
+  const bars = (lift.bars ??= liftBars())
+  bars.visible = lift.t > 0 && lift.t < RIDE - 0.45
+  if (bars.visible) bars.children.forEach((b, i) => { const k = (((lift.level ? 1 : -1) * lift.t * 1.3 + i / 3) % 1 + 1) % 1; b.position.y = 0.3 + 2.0 * k; b.material.opacity = Math.sin(k * Math.PI) * Math.sin((1 - lift.t / RIDE) * Math.PI) })
+}
+function liftBars() {                          // light running over the cabin walls during the ride
+  const g = new THREE.Group()
+  for (let i = 0; i < 3; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 2.47), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 3.2, 1.6), transparent: true, depthWrite: false, side: THREE.BackSide }))
+    m.position.set(7.2, 1, 22.4); g.add(m)
+  }
+  scene.add(g); return g
+}
+const held = (d) => lift.t > 0 || (d.name === 'deck' ? lift.level === 1 : d.name === 'lift' ? lift.level === 0 : false)
 function doorsUpdate(dt) {
   for (const d of doors) {
     const px = player.x - d.x, py = player.y - d.y
     const along = Math.abs(px * d.dir[0] + py * d.dir[1]), off = Math.abs(px * d.dir[1] - py * d.dir[0])
-    const want = off < 1.9 && along < 1.25 ? 1 : 0
+    const own = d.name === 'deck' || d.name === 'lift', cabin = own && lift.in && !held(d)
+    const want = !(own && held(d)) && ((off < (own ? 1.5 : 1.9) && along < 1.25) || cabin) ? 1 : 0
     if (want !== d.want) { d.want = want; if (player.enabled) sound.door(want) }
     d.open += Math.sign(want - d.open) * Math.min(Math.abs(want - d.open), dt * 2.3)
     const e = d.open * d.open * (3 - 2 * d.open) * d.w * 0.485
@@ -266,12 +334,13 @@ function frame() {
 function tick(dt) {
   time += dt
   shared.uTime.value = time
+  if (orbit.on) return outsideTick(dt)
   if (player.sitting && player.turn > 0) {     // the chair swings round to the bow window
     player.turn -= dt * 0.55
     const d = Math.atan2(Math.sin(-player.yaw), Math.cos(-player.yaw)) || 0
     player.yaw += d * (1 - Math.exp(-dt * 2.4))
   }
-  player.update(dt); doorsUpdate(dt); chairUpdate(dt)
+  player.update(dt); liftUpdate(dt); doorsUpdate(dt); chairUpdate(dt)
   player.camera(camera); player.animate(captain); camera.updateMatrixWorld()
   visibility(); sky.update(time)
   draw(dt)
@@ -306,8 +375,12 @@ plan.addEventListener('click', (e) => { const n = roomAt(e); if (n) { player.pla
 $('mapbtn').onclick = () => toggleMap(true)
 $('mapclose').onclick = () => toggleMap(false)
 $('prompt').onclick = sit
+$('outbtn').onclick = () => outside()
 addEventListener('keydown', (e) => {
   if (!started || e.repeat) return
+  if (e.code === 'KeyV' && mapEl.hidden) outside()
+  if (e.code === 'Escape' && orbit.on) outside(false)
+  if (orbit.on) { if (e.code === 'KeyT') sound.toggle(); return }
   if (e.code === 'KeyM' || (e.code === 'Escape' && !mapEl.hidden)) toggleMap()
   if (e.code === 'KeyE' && mapEl.hidden) sit()
   if (e.code === 'KeyT') sound.toggle()
@@ -348,6 +421,8 @@ window.bridge = {
     paused = true
     player.x = pos[0]; player.y = pos[1]; player.z = ship.floor(pos[0], pos[1])
     for (const d of doors) { d.want = d.open = open.includes(d.name) ? 1 : 0 }
+    lift.t = 0
+    if (zoneOf(pos[0], pos[1]) === 'deck') lift.level = 1
     doorsUpdate(0); chairUpdate(0.016)
     camera.fov = fov; camera.updateProjectionMatrix()
     camera.position.copy(v3(pos)); camera.lookAt(v3(target)); camera.updateMatrixWorld()
@@ -355,6 +430,15 @@ window.bridge = {
     sky.update(time); draw(); draw()
     return renderer.info.render
   },
+  /** the ship from outside: ship coordinates again */
+  shotOut(pos, target, fov = 38) {
+    outside(true); paused = true
+    camera.fov = fov; camera.updateProjectionMatrix()
+    const keep = orbit.update; orbit.update = () => { camera.position.copy(v3(pos)); camera.lookAt(v3(target)) }
+    outsideTick(0); outsideTick(0); orbit.update = keep
+    return renderer.info.render
+  },
+  hull, orbit, outside, lift, HULL_AT, sky,
   resume() { paused = false; resize() },
   tick,
 }
@@ -367,11 +451,13 @@ async function boot() {
   let done = 0
   const bar = $('bar').firstElementChild
   await Promise.all(names.map((n) => loadRoom(n).then(() => { bar.style.width = `${(++done / names.length) * 100}%`; if (ROOMS[n]) $('status').textContent = `${ROOMS[n].title} bereit` })))
+  await hull.load(loader); hull.show(null); scene.add(hull.group)
   chair = rooms.bridge.nodes.chair
   chairYaw = Math.PI
   const C = rooms.captain
   if (C) { captain = { root: C.group, nodes: C.nodes }; C.group.traverse((o) => o.layers.set(1)); nest(C) }
   await new Promise((r) => { const m = THREE.DefaultLoadingManager; const f = () => r(); m.onLoad = f; setTimeout(f, 2500) })
+  hull.prepare(scene, pmrem)
   player.place(...ROOMS[Q.get('room') in ROOMS ? Q.get('room') : 'bridge'].spawn)
   tick(0.016)
   $('status').textContent = 'Willkommen, Captain'

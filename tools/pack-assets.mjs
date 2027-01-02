@@ -21,11 +21,14 @@ for (const f of fs.readdirSync(src).filter((f) => f.endsWith('.glb'))) {
   const doc = await io.read(path.join(src, f))
   for (const m of doc.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
     if (name === 'captain') p.setAttribute('TEXCOORD_1', null)
+    if (name === 'hull' && !['hull', 'decal', 'screen'].includes(p.getMaterial()?.getName())) p.setAttribute('TEXCOORD_0', null)
   }
+  const hull = name === 'hull'
   await doc.transform(prune({ keepAttributes: true, keepLeaves: true }),
-    meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeTexcoord: 16, quantizeNormal: 10, quantizeColor: 8 }))
+    meshopt({ encoder: MeshoptEncoder, level: 'medium', quantizePosition: 16, quantizeTexcoord: 16, quantizeNormal: hull ? 12 : 10, quantizeColor: 8 }))
   const bin = await io.writeBinary(doc)
   fs.writeFileSync(path.join(out, f), bin)
+  if (name === 'hull') { console.log(name, (bin.length / 1e6).toFixed(2), 'MB'); continue }
   meta[name] = JSON.parse(fs.readFileSync(path.join(src, name + '.json')))
   console.log(name, (fs.statSync(path.join(src, f)).size / 1e6).toFixed(1), '->', (bin.length / 1e6).toFixed(2), 'MB')
 }

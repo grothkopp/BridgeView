@@ -11,6 +11,7 @@ import numpy as np
 from scene import MATS, A
 from kit import pack, join
 import importlib
+from build_cycles import cycles
 
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 opt = lambda k, d=None: argv[argv.index(k) + 1] if k in argv else d
@@ -128,25 +129,6 @@ def make_objects(room, mats):
     return objs
 
 
-def cycles(samples, w=1600, h=900):
-    s = bpy.context.scene
-    s.render.engine = 'CYCLES'
-    p = bpy.context.preferences.addons['cycles'].preferences
-    p.compute_device_type = 'METAL'
-    p.get_devices()
-    for d in p.devices:
-        d.use = d.type == 'METAL'
-    s.cycles.device = 'GPU'
-    s.cycles.samples = samples
-    s.cycles.use_denoising = True
-    s.cycles.max_bounces = 10
-    s.cycles.diffuse_bounces = 8
-    s.cycles.sample_clamp_indirect = 8
-    s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
-    s.render.resolution_x, s.render.resolution_y = w, h
-    return s
-
-
 def planet_light():
     """Blue planet glow through the bow windows, only for baking and previews."""
     import mathutils
@@ -160,8 +142,9 @@ def planet_light():
         bpy.context.collection.objects.link(o)
     area((2.5, 11, 2.2), (0, 0, 1.6), (13, 5), (.16, .42, 1.0), 700)
     # faint starlight and planet shine for the dome, the hangar mouth and side windows
-    area((14, -18, 9), (12, -22.4, 0), (9, 9), (.30, .50, 1.0), 420)
-    area((2, -76, 5), (2, -60, 1), (16, 6), (.25, .48, 1.0), 380)
+    area((16, -18, 9), (14, -22.4, 0), (9, 9), (.30, .50, 1.0), 420)
+    for s in (-1, 1):
+        area((17 * s, -56, 2.6), (0, -58, 1), (11, 5), (.25, .48, 1.0), 300)
     area((-14, -19.6, 3), (-6, -19.6, 1), (8, 3), (.30, .52, 1.0), 120)
     area((-3.6, -19.3, 2.75), (-3.6, -19.3, 0), (4.5, 3), (1, .78, .55), 70)          # soft fill over the lounge
     area((-12, -10.9, 3), (-5, -10.9, 1), (4, 3), (.30, .52, 1.0), 90)

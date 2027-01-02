@@ -10,6 +10,7 @@ Plan (x starboard, y bow):
 import random
 from scene import *
 from home import *
+from hullform import HANGAR
 from bridge import channel_arch, seam, stool, rib, P3
 
 CX = 4.15
@@ -850,7 +851,7 @@ def deck():
     R = Room('deck', 4096)
     R.doors = []
     rnd = random.Random(8)
-    cx, cy, r = 12.0, -22.4, 5.6
+    cx, cy, r = 14.0, -22.4, 5.6
     vx = CX + HW + .42                       # vestibule start
     H = .98                                  # parapet height
     # parapet with consoles, full circle except the entrance
@@ -876,7 +877,8 @@ def deck():
     N = np.column_stack([-(e - (cx, cy)) / r, np.zeros(len(e))])
     for z in (.61, .10):
         R.add(sweep([(-.02, -.01), (.02, -.01), (.02, .012), (-.02, .012)], P3(e, z), normals=N), 'glow' if z < .3 else 'glowsoft', lm=.25)
-    # dome skeleton: meridians and parallels
+    # dome skeleton: meridians and parallels; the outer shell of the ship has its own
+    R.node = 'ribs'
     dr, dz, z0 = r + .55, 5.0, 1.08
     for k in range(12):
         a = math.radians(k * 30 + 15)
@@ -894,7 +896,8 @@ def deck():
         R.add(sweep(rounded([(-.12, -.06), (.12, -.06), (.08, .13), (-.08, .13)], .03, 4), P, normals=N, closed=True), 'champagne')
         if t > .5:
             R.add(sweep([(-.028, .128), (.028, .128), (.028, .142), (-.028, .142)], P, normals=N, closed=True), 'glow', lm=.3)
-    # entrance vestibule
+    # lift cabin: it comes up from the corridor to the back of the ship
+    R.node = 'cabin'
     x1 = cx - r * math.cos(math.radians(13.2)) + .06
     hw = r * math.sin(math.radians(13.2))
     pr = rounded([(-hw, 0), (-hw, 2.55), (hw, 2.55), (hw, 0)], [0, .6, .6, 0], 10, False)
@@ -904,7 +907,8 @@ def deck():
     oo = np.vstack([pr, rounded([(hw + .20, 0), (hw + .20, 2.75), (-hw - .20, 2.75), (-hw - .20, 0)], [0, .7, .7, 0], 10, False)])
     m = plate(oo, cell=.2, fmap=lambda q, d: np.stack([np.full(len(q), x1 + .3 + d), cy + q[:, 0], q[:, 1]], 1))
     R.add(m.orient_to((cx, cy, 1.5)), 'champagne')
-    for x in (vx + .7, x1 - .2):
+    xd = x1 - .05                            # plane of the upper door
+    for x in (vx + .62, xd - .72):
         P = np.column_stack([np.full(len(pr), x), cy + pr[:, 0], pr[:, 1]])
         N = A([x, cy, 1.25]) - P; N[:, 0] = 0; N /= np.linalg.norm(N, axis=1, keepdims=True)
         R.add(sweep(rounded([(-.10, -.02), (.10, -.02), (.08, .05), (-.08, .05)], .015, 2), P, normals=N), 'ivory')
@@ -914,6 +918,30 @@ def deck():
     R.add(m.orient_to((cx, cy, 1.2)), 'ivory')
     Fe = lambda q, d: np.stack([np.full(len(q), vx + d), cy + q[:, 0], q[:, 1]], 1)
     rim(R, Fe, end, .10, .06); reveal(R, Fe, offset(end, -.010), .44)   # reaches past the door leaf
+    for sd in (-1, 1):
+        Fd = lambda q, d, sd=sd: np.stack([np.full(len(q), xd + sd * (.14 + d)), cy + q[:, 0], q[:, 1]], 1)
+        R.add(plate(rounded([(-hw - .05, 0), (hw + .05, 0), (hw + .05, 2.6), (-hw - .05, 2.6)], 0), [end], cell=.2, fmap=Fd).orient_to((xd + sd * 3, cy, 1.2)), 'ivory')
+        rim(R, Fd, end, .10, .06)
+        if sd < 0:
+            reveal(R, Fd, offset(end, -.010), .28)
+    # cabin: padded wall panels, a hand rail and a call panel on both sides
+    for sd in (-1, 1):
+        Fw = lambda q, d, sd=sd: np.stack([vx + q[:, 0], np.full(len(q), cy + sd * (hw - d)), q[:, 1]], 1)
+        for k in range(3):
+            o = rrect(.56, 1.24, .10, .98 + k * .66, 1.34)
+            R.add(plate(offset(o, -.02), (), lambda q, d: Fw(q, d + .02), cell=.2).orient_to((vx + 1.5, cy, 1.3)), 'leather')
+            rim(R, Fw, o, .035, .03)
+        R.add(tube(Fw(A([(.66, .98), (1.64, .98), (2.62, .98)]), .09), .022, 12), 'gold', lm=.6)
+        for q in (.72, 1.64, 2.56):
+            R.add(tube(np.concatenate([Fw(A([(q, .98)]), .0), Fw(A([(q, .98)]), .09)]), .012, 8), 'gold', lm=.5)
+        lit_seam(R, Fw, .55, 2.45, .2, .04)
+    R.add(lathe([(.30, 2.535), (.34, 2.50), (.40, 2.50), (.42, 2.55)], (vx + 1.55, cy), step=.06).orient_to((vx + 1.5, cy, 0)), 'champagne', lm=.6)
+    R.add(cyl(.30, .02, (vx + 1.55, cy, 2.52), .004, 48), 'glow', lm=.5)
+    # its housing, seen from the deck
+    po = resample(rounded([(hw + .20, 0), (hw + .20, 2.75), (-hw - .20, 2.75), (-hw - .20, 0)], [0, .7, .7, 0], 10, False), .2)
+    G = np.stack([np.column_stack([np.full(len(po), x), cy + po[:, 0], po[:, 1]]) for x in np.linspace(vx + .1, x1 + .3, 8)], 0)
+    m = grid(G); m = m.orient_to((vx + 1.5, cy, 1.2)); R.add(Mesh(m.V, m.F[:, ::-1].copy() if (m.F >= 0).all() else m.F, m.UV[:, ::-1].copy(), m.C), 'champagne', lm=.4)
+    R.node = ''
     # floor, inlays, centre bench and sculpted pedestals
     floor(R, arc(cx, cy, r + .02, 0, 360, .3)[:-1], 'stone')
     floor(R, [(vx - .3, cy - hw), (x1 + .4, cy - hw), (x1 + .4, cy + hw), (vx - .3, cy + hw)], 'stone', -.001)
@@ -944,26 +972,9 @@ def deck():
     R.wall(*q)
     R.wall((vx - .4, cy - hw), (x1, cy - hw)); R.wall((vx - .4, cy + hw), (x1, cy + hw))
     for s in (-1, 1):
-        R.wall((vx, cy + s * .75), (vx, cy + s * hw))
-    R.node = 'hull'
-    pr = resample(rounded([(5.86, -3.2), (5.86, 2.3), (4.9, 3.7), (2.2, 4.5), (-3, 4.6)], [0, .9, 1.4, 1.5, 0], 8, False), .35)
-    out = (30, cy, 3)
-    up = np.vstack([[np.interp(2.62, pr[:9, 1], pr[:9, 0]), 2.62], pr[pr[:, 1] > 2.63]])
-    for q, a, b in ((pr, -58, cy - 1.02), (up, cy - 1.02, cy + 1.02), (pr, cy + 1.02, -4)):      # leaves the entrance open
-        ys = np.linspace(a, b, max(2, int((b - a) / .9)))
-        R.add(grid(np.stack([np.column_stack([q[:, 0], np.full(len(q), y), q[:, 1]]) for y in ys], 0)).orient_to(out), 'pearl', lm=.25)
-    for y in np.arange(-56, -5, 3.0):
-        q = up if abs(y - cy) < 1.1 else pr              # not across the entrance
-        P = np.column_stack([q[:, 0] + .004, np.full(len(q), y), q[:, 1] + .004])
-        R.add(sweep([(-.02, -.01), (.02, -.01), (.02, .012), (-.02, .012)], P, up=(1, 0, .4)), 'rubber', lm=.1)
-        if abs(y + 1.5 - cy) > 2.5:
-            for zz, w_ in ((1.74, .30), (.4, .20)):
-                R.add(rbox(.03, w_ * 2, .26, .012, 2, (5.87, y + 1.5, zz - .13)), 'shade', lm=.1)
-                R.add(rbox(.02, w_ * 2 + .10, .36, .01, 2, (5.865, y + 1.5, zz - .18)), 'champagne', lm=.2)
-    for a, b in ((-58, cy - 1.02), (cy + 1.02, -4)):
-        R.add(rbox(.02, b - a, .10, .004, 1, (5.867, (a + b) / 2, 2.05)), 'gold', lm=.1)
-        R.add(rbox(.02, b - a, .55, .004, 1, (5.863, (a + b) / 2, -.75)), 'hullgreen', lm=.1)
-    R.node = ''
+        for x in (vx, xd):
+            R.wall((x, cy + s * .75), (x, cy + s * hw))
+    slide_door(R, 'lift', xd, cy, 'x', 1.56, 2.2, .5)
     R.probes = [(cx - 2.6, cy, 1.7)]
     R.bounds = [(cx - r - .4, cy - r - .4, 0, cx + r + .4, cy + r + .4, 6)]
     return R
@@ -1243,33 +1254,36 @@ def airlock():
 def hangar():
     R = Room('hangar', 4096)
     R.doors = []
-    X0, X1, YA, YB, H = -8.5, 12.5, -72.0, -48.4, 7.6
+    X0, X1, YA, YB, H = -12.5, 12.5, -72.0, -48.4, 7.6
     cx = (X0 + X1) / 2
     # chamfered hull section swept bow to stern
-    sec = rounded([(X1, 0), (X1, 4.4), (X1 - 2.6, H), (X0 + 2.6, H), (X0, 4.4), (X0, 0)], [0, .8, .9, .9, .8, 0], 6, False)
+    sec = rounded([(X1, 0), (X1, 5.2), (X1 - 2.4, H), (X0 + 2.4, H), (X0, 5.2), (X0, 0)], [0, .8, .9, .9, .8, 0], 6, False)
     sec = resample(sec, .5)
     ys = np.linspace(YB, YA, 48)
-    G = np.stack([np.column_stack([sec[:, 0], np.full(len(sec), y), sec[:, 1]]) for y in ys], 0)
+    zw = 4.86                                            # the walls below are sheets with the two gates
+    up = np.vstack([[X1, zw], sec[sec[:, 1] > zw + .01], [X0, zw]])
+    G = np.stack([np.column_stack([up[:, 0], np.full(len(up), y), up[:, 1]]) for y in ys], 0)
     R.add(grid(G).orient_to((cx, (YA + YB) / 2, 2)), 'ivory')
     T = np.gradient(sec, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True)
     nrm = np.column_stack([-T[:, 1], np.zeros(len(sec)), T[:, 0]])
     bays = 6
     for i in range(bays + 1):                            # portal frames
         y = YB - .35 - (YB - YA - .7) * i / bays
-        P = np.column_stack([sec[:, 0], np.full(len(sec), y), sec[:, 1]])
-        s = sec
-        R.add(sweep(rounded([(-.34, -.05), (.34, -.05), (.24, .42), (-.24, .42)], [0, 0, .06, .06], 4), P, normals=nrm), 'champagne')
+        g_ = sec[:, 1] > (5.02 if 1 <= i <= 3 else -1)   # the frames at the gates start above them
+        P = np.column_stack([sec[:, 0], np.full(len(sec), y), sec[:, 1]])[g_]
+        s, nr = sec[g_], nrm[g_]
+        R.add(sweep(rounded([(-.34, -.05), (.34, -.05), (.24, .42), (-.24, .42)], [0, 0, .06, .06], 4), P, normals=nr), 'champagne')
         k = (s[:, 1] > .5)
-        R.add(sweep([(-.05, -.01), (.05, -.01), (.05, .014), (-.05, .014)], (P + nrm * .42)[k], normals=nrm[k]), 'glow', lm=.25)
+        R.add(sweep([(-.05, -.01), (.05, -.01), (.05, .014), (-.05, .014)], (P + nr * .42)[k], normals=nr[k]), 'glow', lm=.25)
         for q in (-.25, .25):
-            R.add(sweep(rounded([(q - .02, .38), (q + .02, .38), (q + .02, .43), (q - .02, .43)], .006, 1), P, normals=nrm), 'steel', lm=.4)
+            R.add(sweep(rounded([(q - .02, .38), (q + .02, .38), (q + .02, .43), (q - .02, .43)], .006, 1), P, normals=nr), 'steel', lm=.4)
     # vault lining: framed panels and louvres on both slopes, vents between the light strips
     ls = np.r_[0, np.cumsum(np.linalg.norm(np.diff(sec, axis=0), axis=1))]
     Fv = lambda q, d: np.column_stack([np.interp(q[:, 1], ls, sec[:, 0]) + d * np.interp(q[:, 1], ls, nrm[:, 0]), q[:, 0],
                                        np.interp(q[:, 1], ls, sec[:, 1]) + d * np.interp(q[:, 1], ls, nrm[:, 2])])
     for i in range(bays):
         y = YB - .35 - (YB - YA - .7) * (i + .5) / bays
-        for sm in (4.55 + 2.05, ls[-1] - 4.55 - 2.05):
+        for sm in (6.87, ls[-1] - 6.87):
             o = rounded([(y - 1.15, sm - 1.15), (y + 1.15, sm - 1.15), (y + 1.15, sm + .75), (y + .75, sm + 1.15), (y - .75, sm + 1.15), (y - 1.15, sm + .75)] if sm < 10 else
                         [(y - 1.15, sm - .75), (y - .75, sm - 1.15), (y + .75, sm - 1.15), (y + 1.15, sm - .75), (y + 1.15, sm + 1.15), (y - 1.15, sm + 1.15)], .12, 4)
             m = plate(offset(o, -.03), (), lambda q, d: Fv(q, d + .018), cell=.5)
@@ -1286,11 +1300,11 @@ def hangar():
                 z_ = np.column_stack([np.linspace(y - .8, y + .8, 6), np.full(6, sm)])
                 pz = Fv(z_, .02)
                 R.add(sweep(rounded([(-.07, -.01), (.07, -.01), (.05, .03), (-.05, .03)], .01, 2), pz, normals=(Fv(z_, .03) - pz) / .01), 'bronze', lm=.5)
-        for x in (cx - 3.45, cx + 3.45):
+        for x in (cx - 6.0, cx - 2.5, cx + 2.5, cx + 6.0):
             R.add(rbox(1.10, 1.50, .05, .02, 2).move(x, y, H - .05), 'champagne', lm=.7)
             R.add(rbox(.96, 1.36, .02, .006, 2).move(x, y, H - .064), 'grate' if i % 2 else 'bronze', lm=.6)
     # ceiling light strips along the ship, ducts, vents
-    for x in (cx - 4.6, cx - 2.3, cx + 2.3, cx + 4.6):
+    for x in (cx - 8.3, cx - 4.2, cx + 4.2, cx + 8.3):
         for i in range(bays):
             y = YB - .35 - (YB - YA - .7) * (i + .5) / bays
             strip(R, P3([(x, y - 1.35), (x, y + 1.35)], H - .02), .13, up=(0, 0, -1))
@@ -1316,15 +1330,19 @@ def hangar():
     wall_screen(R, Fbl, 8.4, 2.0, 1.9, .95, 9)
     for s in (-3.6, -.4, 10.4):
         lit_seam(R, Fbl, s - .55, s + .55, .2, .05)
-    # stern opening frame with force-field rim
-    op = rounded([(X0 + 1.1, .10), (X1 - 1.1, .10), (X1 - 1.1, 4.2), (X1 - 3.2, H - .9), (X0 + 3.2, H - .9), (X0 + 1.1, 4.2)], [.3, .3, .9, .9, .9, .9], 8)
+    # stern bulkhead: closed, with the workshop along it
     Fs = lambda q, d: np.stack([q[:, 0], np.full(len(q), YA + d), q[:, 1]], 1)
-    R.add(plate(sec, [op], Fs, cell=.4).orient_to((cx, YB, 2)), 'steel')
-    reveal(R, Fs, op, .6, 'darkmetal'); rim(R, Fs, op, .22, .16)
-    channel(R, Fs, offset(op, -.05), .05, mat='blueglow', lip=None or 'champagne')
-    m = plate(op, (), lambda q, d: Fs(q, d - .25), cell=1.2)
-    lo, hi = m.UV.reshape(-1, 2).min(0), m.UV.reshape(-1, 2).max(0)
-    R.add(m.orient_to((cx, YB, 2)), 'forcefield', lm=.01, uv0=(m.UV - lo) / (hi - lo), node='forcefield')
+    R.add(plate(sec, [], Fs, cell=.4).orient_to((cx, YB, 2)), 'ivory')
+    # a gate in either side, with its force field
+    for sd in (-1, 1):
+        x = X1 if sd > 0 else X0
+        Fg = lambda q, d, x=x, sd=sd: np.stack([np.full(len(q), x - sd * d), q[:, 0], q[:, 1]], 1)
+        R.add(plate([(YA, 0), (YB, 0), (YB, zw), (YA, zw)], [HANGAR], Fg, cell=.4).orient_to((cx, -60, 2)), 'ivory')
+        reveal(R, Fg, HANGAR, .12, 'darkmetal'); rim(R, Fg, HANGAR, .24, .16)
+        channel(R, Fg, offset(HANGAR, .34), .05, mat='blueglow', lip='champagne')
+        m = plate(HANGAR, (), lambda q, d: Fg(q, d - .05), cell=1.2)
+        lo, hi = m.UV.reshape(-1, 2).min(0), m.UV.reshape(-1, 2).max(0)
+        R.add(m.orient_to((cx, -56, 2)), 'forcefield', lm=.01, uv0=(m.UV - lo) / (hi - lo), node='forcefield')
     # deck with landing marks
     floor(R, [(X0, YA), (X1, YA), (X1, YB), (X0, YB)], 'deck', cell=.8)
     lx, ly = cx - 1.0, -60.6
@@ -1339,43 +1357,46 @@ def hangar():
         R.add(rbox(.10, .9, .003, .001, 1).move(0, 5.95, 0).rot('z', a).move(lx, ly), 'marking', lm=.3)
     for x in (X0 + 2.2, X1 - 2.2):
         R.add(rbox(.09, YB - YA - 3, .003, .001, 1).move(x, (YA + YB) / 2, 0), 'marking', lm=.3)
-    for i in range(20):
-        x = X0 + 1.4 + i * (X1 - X0 - 2.8) / 19
-        R.add(rbox(.14, .85, .003, .001, 1).rot('z', 35).move(x, YA + 1.15, 0), 'marking', lm=.3)
-    for x in np.arange(X0 + 1.4, X1 - 1.3, .9):
-        R.add(cyl(.045, .008, (x, YA + 1.75, 0), .003, 14), 'cyan', lm=.2)
+    for sd in (-1, 1):                                   # hazard stripes before the gates
+        x = X1 if sd > 0 else X0
+        for i in range(12):
+            R.add(rbox(.85, .14, .003, .001, 1).rot('z', 35 * sd).move(x - sd * 1.15, -50.9 - i * .94, 0), 'marking', lm=.3)
+        for y in np.arange(-61.5, -50.4, .9):
+            R.add(cyl(.045, .008, (x - sd * 1.75, y, 0), .003, 14), 'cyan', lm=.2)
     # side walls: lockers, consoles, crates
-    for sd in (-1, 1):
+    def unit(F, s, i):
+        if i % 2 == 0:
+            rim(R, F, rrect(2.3, 2.5, .2, s, 1.75), .08, .06, glow=(-.11, .05))
+            for k in range(3):
+                seam(R, F, [(s - .95, 1.0 + k * .62), (s + .95, 1.0 + k * .62)])
+            wall_screen(R, F, s + .55, 2.35, .8, .5, (i * 5 + 1) % 12)
+        else:
+            wall_console(R, F, s, 2.0, ((i * 3) % 12, (i * 3 + 4) % 12), .78)
+            wall_screen(R, F, s, 2.1, 1.7, .8, (i * 7 + 2) % 12)
+        lit_seam(R, F, s - 1.2, s + 1.2, .2, .05)
+    for sd in (-1, 1):                                   # aft of the gates
         x = X1 if sd > 0 else X0
         W = wallmap([(x, YB), (x, YA)])
         F = (lambda q, d, W=W, sd=sd: W(q, -d * sd))
-        for i in range(bays):
-            s = .35 + (YB - YA - .7) * (i + .5) / bays
-            if i % 2 == 0:
-                rim(R, F, rrect(2.3, 2.5, .2, s, 1.75), .08, .06, glow=(-.11, .05))
-                for k in range(3):
-                    seam(R, F, [(s - .95, 1.0 + k * .62), (s + .95, 1.0 + k * .62)])
-                wall_screen(R, F, s + .55, 2.35, .8, .5, (i * 5 + sd) % 12)
-            else:
-                wall_console(R, F, s, 2.0, ((i * 3) % 12, (i * 3 + 4) % 12), .78)
-                wall_screen(R, F, s, 2.1, 1.7, .8, (i * 7 + 1 + sd) % 12)
-            lit_seam(R, F, s - 1.2, s + 1.2, .2, .05)
-    # upper gallery along the port wall
-    ga, gb, gx, gz = YB - 1.2, YA + 4.6, X0 + 1.75, 3.35
-    R.add(rbox(gx - X0 + .2, ga - gb, .16, .03, 3).move((X0 + gx) / 2 - .1, (ga + gb) / 2, gz - .16), 'steel')
-    R.add(rbox(.10, ga - gb + .02, .24, .03, 3).move(gx, (ga + gb) / 2, gz - .20), 'champagne')
-    strip(R, P3([(gx + .052, gb + .1), (gx + .052, (ga + gb) / 2), (gx + .052, ga - .1)], gz - .08), .045, up=(1, 0, 0), lip=None)
-    strip(R, P3([(gx - .5, gb + .2), (gx - .5, (ga + gb) / 2), (gx - .5, ga - .2)], gz - .162), .07, up=(0, 0, -1))
-    rail(R, P3([(gx, y) for y in np.linspace(ga, gb, 40)], gz), 1.0, 1.5)
-    for y in [YB - .35 - (YB - YA - .7) * i / bays for i in range(1, bays)]:
-        b = [(X0 + .02, y, gz - .72), (X0 + .42, y, gz - .36), (gx - .35, y, gz - .19)]
-        R.add(sweep(rounded([(-.06, -.07), (.06, -.07), (.06, .07), (-.06, .07)], .02, 2), spline(b, .1), up=(0, 1, 0)), 'champagne')
-    for i in range(10):
-        y = YB - .35 - (YB - YA - .7) * (i // 2 + .5) / bays + (.75 if i % 2 else -.75)
-        if gb + .7 < y < ga - .7:
-            Y = np.linspace(y + .6, y - .6, 5)
-            P = np.stack([np.column_stack([np.full(5, X0 + .05 + .12 * k), Y, np.full(5, gz + .22 + .62 * k)]) for k in (0, 1)], 1)
-            quad_screen(R, P, (i * 5 + 2) % 12, (cx, y, 4))
+        for i in (4, 5):
+            unit(F, .35 + (YB - YA - .7) * (i + .5) / bays, i)
+    for i in range(6):
+        unit(Fs, cx - 9.25 + 3.7 * i, i + 1)
+    # upper gallery along the stern
+    ga, gb, gy, gz = X0 + .7, X1 - .7, YA + 1.75, 3.35
+    xm = np.linspace(ga, gb, 40)
+    R.add(rbox(gb - ga, 1.95, .16, .03, 3).move(cx, YA + .8, gz - .16), 'steel')
+    R.add(rbox(gb - ga + .02, .10, .24, .03, 3).move(cx, gy, gz - .20), 'champagne')
+    strip(R, np.column_stack([xm, np.full(40, gy + .052), np.full(40, gz - .08)]), .045, up=(0, 1, 0), lip=None)
+    strip(R, np.column_stack([xm, np.full(40, gy - .5), np.full(40, gz - .162)]), .07, up=(0, 0, -1))
+    rail(R, np.column_stack([xm, np.full(40, gy), np.full(40, gz)]), 1.0, 1.5)
+    for x in cx + 3.7 * A([-3, -2, -1, 0, 1, 2, 3]):
+        b = [(x, YA + .02, gz - .72), (x, YA + .42, gz - .36), (x, gy - .35, gz - .19)]
+        R.add(sweep(rounded([(-.06, -.07), (.06, -.07), (.06, .07), (-.06, .07)], .02, 2), spline(b, .1), up=(1, 0, 0)), 'champagne')
+    for i in range(12):
+        x = cx - 9.25 + 3.7 * (i // 2) + (.75 if i % 2 else -.75)
+        X = np.linspace(x - .6, x + .6, 5)
+        quad_screen(R, np.stack([np.column_stack([X, np.full(5, YA + .05 + .12 * k), np.full(5, gz + .22 + .62 * k)]) for k in (0, 1)], 1), (i * 5 + 2) % 12, (x, -60, 4))
     # deck fittings: joints, tie-downs, hatches
     for x in np.arange(X0 + 3.5, X1 - 2, 3.0):
         R.add(rbox(.022, YB - YA - 1.4, .003, .001, 1).move(x, (YA + YB) / 2, -.0012), 'rubber', lm=.3)
@@ -1390,7 +1411,7 @@ def hangar():
         for q in (-1, 1):
             R.add(rbox(1.9, .10, .003, .001, 1).move(x, y + q * 1.25, 0), 'marking', lm=.4)
     rnd = random.Random(2)
-    for (x, y, n) in ((X0 + 1.3, -51.2, 3), (X0 + 1.4, -66.5, 4), (X1 - 1.4, -65.6, 3), (X1 - 1.3, -58.0, 2)):
+    for (x, y, n) in ((X0 + 2.7, -50.5, 3), (X0 + 1.4, -67.6, 4), (X1 - 1.4, -67.8, 4)):
         for k in range(n):
             crate(R, x + rnd.uniform(-.15, .15) + (k % 2) * .1, y + (k % 2) * 1.0, .62 * (k // 2), rnd.uniform(-6, 6), rnd)
         R.box(x, y + .5, 1.3, 2.2)
@@ -1408,7 +1429,7 @@ def hangar():
     for s in (-1, 1):
         R.wall((CX + s * 1.0, YB - .12), (CX + s * 1.0, YB + .6))
     slide_door(R, 'hangar', CX, -48.18, 'y', 2.06, 2.68, .72)
-    R.probes = [(CX, -53.5, 1.8), (cx + 4.5, -64.5, 1.9)]
+    R.probes = [(CX, -53.5, 1.8), (cx + 6.5, -64.5, 1.9)]
     R.bounds = [(X0, YA, 0, X1, YB, H)] * 2
     # collar between corridor and hangar door
     pr = resample(rounded([(-1.02, 0), (-1.02, 2.62), (1.02, 2.62), (1.02, 0)], [0, .7, .7, 0], 10, False), .15)
@@ -1458,7 +1479,7 @@ def hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly):
     def kit(x, y, a):
         return lambda m, mt, lm=1.0: R.add(m.rot('z', a).move(x, y, 0), mt, lm=lm)
     # tool trolley
-    for x, y, a in ((X1 - 2.3, -61.0, 8), (X0 + 2.5, -58.4, -12)):
+    for x, y, a in ((X1 - 2.3, -64.3, 8), (X0 + 2.4, -63.3, -12)):
         put = kit(x, y, a)
         put(rbox(1.00, .56, .70, .035, 4, (0, 0, .20)), 'steel')
         for i in range(4):
@@ -1476,7 +1497,7 @@ def hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly):
         put(cyl(.045, .15, (-.33, .10, .954), .01, 24), 'gold'); put(cyl(.035, .11, (-.22, .12, .954), .01, 24), 'steel')
         R.box(x, y, 1.25, .75, a)
     # coolant cart: lying tank in a frame, hose drum
-    x, y, a = X0 + 2.6, -63.6, 78
+    x, y, a = X0 + 3.6, -65.3, 78
     put = kit(x, y, a)
     t = np.linspace(0, math.pi, 22)
     prof = [(.42 * min(1, math.sin(q) * 1.9) ** .6, -.98 * math.cos(q)) for q in t]
@@ -1501,7 +1522,7 @@ def hangar_kit(R, rnd, X0, X1, YA, YB, lx, ly):
     R.disc(x, y, .32)
     put(tube(spline([(0, -.13, .50), (0, -.34, .44), (-.10, -.62, .10), (-.35, -1.0, .035), (-.62, -1.7, .035), (-.50, -2.25, .035), (-.62, -2.60, .30), (-.70, -2.75, .92)], .06), .024, 10), 'rubber', .6)
     # travel cases next to the ramp side and by the door
-    for x, y, a, n in ((lx - 3.7, ly + 4.6, 28, 3), (X1 - 2.2, -52.2, 90, 3)):
+    for x, y, a, n in ((lx - 3.7, ly + 4.6, 28, 3), (X1 - 2.0, -49.4, 0, 3)):
         for i in range(n):
             w, d, h = ((.80, .46, .34), (.74, .42, .28), (.56, .40, .44))[i % 3]
             px, pz = (0, 0) if i == 0 else (.02, .345) if i == 1 else (.82, 0)
